@@ -163,19 +163,21 @@
 
     let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || {
       roomCode: "",
+      pass: "",
       myId: "p_" + Math.random().toString(36).slice(2, 8),
       name: "Dave"
     };
+    session.pass = session.pass || "";
 
-    let roomState = createDefaultRoom(session.myId, session.name);
+    let roomState = createDefaultRoom(session.myId, session.name, session.pass);
     let isRevealingCard = false;
     let voteInFlight = false;
     let pendingVoteTarget = null;
     let nightDraft = { selectedPlayers: [], selectedCenters: [], isSubmitting: false };
 
-    function createDefaultRoom(hostId, hostName) {
+    function createDefaultRoom(hostId, hostName, pass = "") {
       return {
-        meta: { hostId, gameType: "one_night", phase: "LOBBY", phaseEndTime: 0, daySeconds: 180 },
+        meta: { hostId, pass, gameType: "one_night", phase: "LOBBY", phaseEndTime: 0, daySeconds: 180 },
         selectedRoles: [...PRESETS.starter],
         centerCards: ["villager", "tanner", "villager"],
         nightActions: [],
@@ -191,6 +193,15 @@
     }
 
     function saveSession() { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
+
+    function clearLocalRoomSession(msg = "") {
+      if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
+      session.roomCode = "";
+      session.pass = "";
+      saveSession();
+      render();
+      if (msg) alert(msg);
+    }
 
     function getSavedFirebaseConfig() {
       try {
@@ -225,9 +236,15 @@
       if (!isLive || !db || !code) return;
       unsubscribeRoom = onValue(ref(db, `rooms/${code}`), (snap) => {
         if (!snap.exists()) return;
-        roomState = { ...createDefaultRoom(session.myId, session.name), ...snap.val() };
+        const val = snap.val();
+        const remotePass = val?.meta?.pass || "";
+        if (remotePass && session.pass !== remotePass) {
+          clearLocalRoomSession("房間密碼已更新，請重新輸入密碼入房。");
+          return;
+        }
+        roomState = { ...createDefaultRoom(session.myId, session.name, remotePass), ...val };
         roomState.players = roomState.players || {};
-        roomState.werewords = { ...createDefaultRoom(session.myId, session.name).werewords, ...(roomState.werewords || {}) };
+        roomState.werewords = { ...createDefaultRoom(session.myId, session.name, remotePass).werewords, ...(roomState.werewords || {}) };
         render();
       });
     }
@@ -359,6 +376,7 @@
     function getRoomUrl(code) {
       const u = new URL(window.location.href);
       u.searchParams.set("room", code);
+      if (session.pass) u.searchParams.set("pass", session.pass);
       return u.toString();
     }
 
@@ -369,11 +387,13 @@
       if (!session.roomCode) {
         const params = new URLSearchParams(window.location.search);
         const savedCfg = getSavedFirebaseConfig();
+        const defaultPass = params.get("pass") || session.pass || "";
         root.innerHTML = `
           <div class="card">
             <h2 style="margin:0">入房 / 開房</h2>
             <input id="inp-name" placeholder="你嘅暱稱" value="${session.name}" />
-            <input id="inp-room" placeholder="4 位數房號" value="${params.get("room") || "8842"}" />
+            <input id="inp-room" inputmode="numeric" maxlength="4" placeholder="4 位數房號" value="${params.get("room") || "8842"}" />
+            <input id="inp-pass" type="password" placeholder="房間密碼（例如 1234）" value="${defaultPass}" />
             <div class="grid-2">
               <button class="primary-btn" data-action="enter-room" data-host="1">開新房（房主）</button>
               <button data-action="enter-room" data-host="0">加入房間</button>
@@ -412,7 +432,7 @@
       `;
 
       if (phase === "LOBBY") {
-        html += `<div class="card"><div class="qr-wrap" id="qr-box"></div><div class="row"><button style="flex:1" data-action="copy-link">複製入房 Link</button>${!isLive ? `<button data-action="add-mock">+ 加模擬朋友</button>` : ""}</div>${Object.keys(players).length > 10 ? `<div class="log-item">提示：超過 10 人建議分 A / B 兩檯玩。</div>` : ""}</div>`;
+        html += `<div class="card"><div class="qr-wrap" id="qr-box"></div><div class="row"><button style="flex:1" data-action="copy-link">複製入房 Link（含密碼）</button>${!isLive ? `<button data-action="add-mock">+ 加模擬朋友</button>` : ""}</div>${Object.keys(players).length > 10 ? `<div class="log-item">提示：超過 10 人建議分 A / B 兩檯玩。</div>` : ""}</div>`;
         if (gameType === "one_night") {
           const chips = Object.entries(ONE_NIGHT_ROLES).map(([k, cfg]) => {
             const cnt = (roomState.selectedRoles || []).filter((r) => r === k).length;
@@ -487,32 +507,49 @@
           alert("已儲存 Firebase 設定");
         } catch { alert("JSON 格式唔啱"); }
       } else if (action === "enter-room") {
-        session.name = (document.getElementById("inp-name")?.value || "Dave").trim() || "Dave";
-        session.roomCode = (document.getElementById("inp-room")?.value || "8842").trim() || "8842";
-        saveSession();
+        const isHost = el.dataset.host === "1";
+        const name = (document.getElementById("inp-name")?.value || "Dave").trim() || "Dave";
+        const roomCode = ((document.getElementById("inp-room")?.value || "8842").trim() || "8842").replace(/\D/g, "").slice(0, 4);
+        const enteredPass = (document.getElementById("inp-pass")?.value || "").trim();
+
+        if (!/^\d{4}$/.test(roomCode)) { alert("房號必須為 4 位數字"); return; }
+        if (!enteredPass) { alert("請輸入房間密碼"); return; }
+
         connectFirebase(getSavedFirebaseConfig());
+
         if (isLive && db) {
-          const roomRef = ref(db, `rooms/${session.roomCode}`);
+          const roomRef = ref(db, `rooms/${roomCode}`);
           const snap = await get(roomRef);
-          if (!snap.exists()) {
-            roomState = createDefaultRoom(session.myId, session.name);
+          if (isHost) {
+            if (snap.exists() && snap.val()?.meta?.pass && snap.val().meta.pass !== enteredPass) {
+              alert("呢間房已存在且密碼唔啱，請改房號或用正確密碼。");
+              return;
+            }
+            session.name = name; session.roomCode = roomCode; session.pass = enteredPass;
+            saveSession();
+            roomState = createDefaultRoom(session.myId, session.name, enteredPass);
             roomState.meta.hostId = session.myId;
             await set(roomRef, roomState);
           } else {
-            await set(ref(db, `rooms/${session.roomCode}/players/${session.myId}`), {
+            if (!snap.exists()) { alert("搵唔到呢間房，請確認房號或先開新房。"); return; }
+            const existingPass = snap.val()?.meta?.pass || "";
+            if (existingPass && existingPass !== enteredPass) { alert("密碼唔啱"); return; }
+            session.name = name; session.roomCode = roomCode; session.pass = existingPass || enteredPass;
+            saveSession();
+            await set(ref(db, `rooms/${roomCode}/players/${session.myId}`), {
               name: session.name, isHost: false, originalRole: "villager", currentRole: "villager", copiedRole: null, nightDone: false, voteTarget: null
             });
           }
           subscribeRoom(session.roomCode);
         } else {
-          roomState = createDefaultRoom(session.myId, session.name);
+          session.name = name; session.roomCode = roomCode; session.pass = enteredPass;
+          saveSession();
+          roomState = createDefaultRoom(session.myId, session.name, enteredPass);
+          roomState.meta.hostId = isHost ? session.myId : "host_demo";
         }
         render();
       } else if (action === "leave-room") {
-        if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
-        session.roomCode = "";
-        saveSession();
-        render();
+        clearLocalRoomSession();
       } else if (action === "copy-link") {
         navigator.clipboard?.writeText(getRoomUrl(session.roomCode));
         el.textContent = "已複製！";
@@ -615,7 +652,16 @@
         if (ww.guessedCorrectly) winner = ww.seerId === top ? "狼人反勝！（搵中先知）" : "好人陣營獲勝！";
         else winner = (ww.wolfIds || []).includes(top) ? "好人陣營獲勝！（投中狼人）" : "狼人陣營獲勝！";
         await updateRoomRoot({ "werewords/winner": winner, "meta/phase": "WW_END" });
-      } else if (action === "back-lobby") await patchRoom("meta/phase", "LOBBY");
+      } else if (action === "back-lobby") {
+        await updateRoomRoot({
+          "meta/phase": "LOBBY",
+          nightActions: [],
+          nightSubmittedByActor: {},
+          resolvedPlayers: null,
+          logs: [],
+          result: null
+        });
+      }
     });
 
     setInterval(() => {
