@@ -972,19 +972,6 @@
       $("wwMayorWaitBody").classList.toggle("hidden", isMayor);
       $("wwMayorStatusBadge").textContent = isMayor ? "請你出題" : "等待村長出題";
     }
-      }
-    }
-
-    // ---------- WEREWORDS: MAYOR CUSTOM WORD INPUT ----------
-    function renderWWMayorInputPanel(data) {
-      const isMayor = myId === data.wwMayorId;
-      const mayorName = data.players?.[data.wwMayorId]?.name || "村長";
-      $("wwMayorInputOwner").classList.toggle("hidden", !isMayor);
-      $("wwMayorInputWait").classList.toggle("hidden", isMayor);
-      if (!isMayor) {
-        $("wwMayorInputWaitText").textContent = `等待村長「${mayorName}」輸入秘密詞彙…`;
-      }
-    }
 
     // Hold gesture binding
     const holdCard = $("holdCard");
@@ -1371,23 +1358,6 @@
         await roomWrite(currentRoom, "wwTokens", toks);
       };
     });
-
-    $("btnWWSubmitWord").onclick = async () => {
-      if (!roomData || myId !== roomData.wwMayorId) return;
-      const word = $("wwCustomWordInput").value.trim();
-      if (word.length < 1 || word.length > 20) {
-        showToast("請輸入 1–20 字嘅秘密詞彙");
-        return;
-      }
-      const dur = Number(roomData.config?.wwTimer || $("wwTimerInput").value || 240);
-      await roomPatch(currentRoom, {
-        wwSecretWord: word,
-        phase: "DAY",
-        dayEndsAt: Date.now() + dur * 1000
-      });
-      $("wwCustomWordInput").value = "";
-      await appendLog("村長已設定秘密詞彙！先知與狼人可長按查看，討論計時開始。");
-    };
 
     // ---------- BOOT ----------
     window.addEventListener("load", async () => {
