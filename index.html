@@ -1,679 +1,1412 @@
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html lang="zh-HK" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Party Hub — 一夜狼人 × 狼人真言</title>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #000000;
-      --surface: rgba(24, 24, 28, 0.82);
-      --surface-2: rgba(38, 38, 44, 0.9);
-      --border: rgba(255, 255, 255, 0.12);
-      --text: #f5f5f7;
-      --muted: #98989f;
-      --accent: #38bdf8;
-      --wolf: #ef4444;
-      --village: #22c55e;
-      --warn: #f59e0b;
-      --radius: 16px;
+      color-scheme: dark;
+      --bg-oled: #000000;
+      --glass-bg: rgba(20, 20, 26, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.12);
     }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * { -webkit-tap-highlight-color: transparent; user-select: none; }
+    input, textarea, select { user-select: text; }
     body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", sans-serif;
-      min-height: 100dvh; display: flex; justify-content: center;
+      background-color: var(--bg-oled);
+      color: #f4f4f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      padding-bottom: env(safe-area-inset-bottom);
     }
-    .app { width: 100%; max-width: 520px; padding: 14px 14px 56px; display: flex; flex-direction: column; gap: 12px; }
-    .topbar {
-      position: sticky; top: 0; z-index: 20; backdrop-filter: blur(18px);
-      background: rgba(0,0,0,0.82); border-bottom: 1px solid var(--border);
-      padding: 10px 4px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
     }
-    .title { font-size: 16px; font-weight: 700; }
-    .pill { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
-    .pill.live { color: #86efac; border-color: rgba(34,197,94,0.45); }
-
-    .card {
-      background: var(--surface); backdrop-filter: blur(16px); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 15px; display: flex; flex-direction: column; gap: 11px;
+    .glass-strong {
+      background: rgba(15, 15, 20, 0.9);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
     }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-
-    input, select, textarea {
-      width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 12px; padding: 11px 12px; font-size: 14px; outline: none; font-family: inherit;
-    }
-    textarea { min-height: 82px; font-size: 12px; resize: vertical; }
-
-    button {
-      border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px;
-      font-size: 14px; font-weight: 600; color: var(--text); background: var(--surface-2);
-      cursor: pointer; transition: transform 0.08s ease, opacity 0.15s ease;
-    }
-    button:active:not(:disabled) { transform: scale(0.97); }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .primary-btn { width: 100%; background: linear-gradient(135deg, #0284c7, #2563eb); border-color: transparent; color: #fff; }
-    .success-btn { background: rgba(34,197,94,0.2); border-color: rgba(34,197,94,0.5); color: #86efac; }
-    .choice-btn.active { border-color: var(--accent); background: rgba(56,189,248,0.2); color: #bae6fd; }
-
-    .tab-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 12px; }
-    .tab-btn.active { background: #1d4ed8; color: #fff; border-color: transparent; }
-
     .hold-card {
-      user-select: none; -webkit-user-select: none; touch-action: none; min-height: 140px;
-      border-radius: var(--radius); border: 1px dashed rgba(255,255,255,0.25);
-      background: radial-gradient(circle at top, rgba(56,189,248,0.16), rgba(12,12,15,0.96));
-      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px; gap: 6px;
+      touch-action: none;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
     }
-    .hold-card.revealed { border-style: solid; border-color: var(--accent); }
-
-    .signal-banner {
-      padding: 18px; border-radius: var(--radius); text-align: center; font-size: 28px; font-weight: 800;
-      background: var(--surface-2); border: 1px solid var(--border);
+    .hold-card:active {
+      transform: scale(0.985);
     }
-    .timer { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .timer.danger { color: var(--wolf); }
-
-    .qr-wrap { padding: 10px; border-radius: 12px; background: #fff; align-self: center; }
-    .muted { color: var(--muted); font-size: 13px; margin: 0; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; width: fit-content; }
-    .badge.done { background: rgba(34,197,94,0.2); color: #86efac; }
-    .role-chip { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13px; }
-    .role-chip.selected { border-color: var(--village); background: rgba(34,197,94,0.14); }
-    .player-row, .log-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13px; }
-    details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    details summary::-webkit-details-marker { display: none; }
   </style>
 </head>
-<body>
-  <div class="app">
-    <header class="topbar">
-      <div class="title">Party Hub</div>
-      <div class="row">
-        <span class="pill" id="pill-sync">本機 Demo</span>
-        <span class="pill" id="pill-room">未入房</span>
+<body class="bg-black text-zinc-100 antialiased">
+  <!-- Toast / Message Box -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden max-w-[92vw] px-4 py-2.5 rounded-2xl glass-strong text-sm font-medium text-white shadow-2xl border border-white/15 transition-all"></div>
+
+  <!-- Password Kicked / Re-auth Modal -->
+  <div id="reauthModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+    <div class="glass-strong w-full max-w-sm rounded-3xl p-6 space-y-4 border border-rose-500/40 shadow-2xl">
+      <div class="text-center space-y-1">
+        <div class="text-3xl">🔒</div>
+        <h3 class="text-lg font-bold text-white">房間密碼已變更</h3>
+        <p id="reauthReason" class="text-xs text-zinc-400">房主中途更改咗密碼，請重新輸入密碼再入房。</p>
+      </div>
+      <input id="reauthPassInput" type="password" inputmode="text" placeholder="輸入新房間密碼" class="w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/15 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-400 text-center" />
+      <div class="flex gap-2">
+        <button id="reauthLeaveBtn" class="flex-1 py-3 rounded-2xl bg-white/10 text-zinc-200 font-semibold active:scale-95 transition">返回首頁</button>
+        <button id="reauthSubmitBtn" class="flex-1 py-3 rounded-2xl bg-indigo-500 text-white font-semibold active:scale-95 transition">重新驗證</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Modal -->
+  <div id="qrModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+    <div class="glass-strong w-full max-w-xs rounded-3xl p-6 text-center space-y-4 border border-white/15">
+      <h3 class="text-lg font-bold">掃碼入房</h3>
+      <div class="bg-white p-3 rounded-2xl inline-block">
+        <img id="qrImg" alt="Room QR Code" class="w-48 h-48 rounded-lg" onerror="this.src='https://placehold.co/240x240/111111/ffffff?text=QR+Offline'" />
+      </div>
+      <p id="qrUrlPreview" class="text-[11px] text-zinc-400 break-all"></p>
+      <div class="flex gap-2">
+        <button id="qrCopyBtn" class="flex-1 py-2.5 rounded-2xl bg-indigo-500 text-white text-sm font-semibold active:scale-95">複製連結</button>
+        <button id="qrCloseBtn" class="flex-1 py-2.5 rounded-2xl bg-white/10 text-white text-sm font-semibold active:scale-95">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-lg mx-auto min-h-[100dvh] flex flex-col px-3 pt-3 pb-24">
+    <!-- Top Header -->
+    <header class="glass rounded-2xl px-4 py-3 flex items-center justify-between mb-3 sticky top-2 z-30">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-rose-500 flex items-center justify-center text-lg shadow-lg shrink-0">🐺</div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-extrabold tracking-tight text-white truncate">Party Hub</h1>
+          <p class="text-[11px] text-zinc-400 truncate">一夜狼人 × 狼人真言</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="connBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>連線中
+        </span>
       </div>
     </header>
-    <main id="view-root"></main>
+
+    <!-- HOME VIEW -->
+    <main id="viewHome" class="space-y-3 flex-1">
+      <section class="glass rounded-3xl p-5 space-y-4">
+        <div class="space-y-1">
+          <h2 class="text-xl font-extrabold text-white">開房 / 入房</h2>
+          <p class="text-xs text-zinc-400">支援 4 位數房號同房間密碼，開網址自動連線，無需設定。</p>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs font-medium text-zinc-400 block mb-1">你的暱稱（1–20 字）</label>
+            <input id="homeName" type="text" maxlength="20" placeholder="例如：阿明 / Dave" class="w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/15 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-400 text-base" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-xs font-medium text-zinc-400 block mb-1">4 位數房號</label>
+              <input id="homeRoom" type="text" inputmode="numeric" maxlength="4" placeholder="1234" class="w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/15 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-400 text-center tracking-widest font-bold text-base" />
+            </div>
+            <div>
+              <label class="text-xs font-medium text-zinc-400 block mb-1">房間密碼（可選）</label>
+              <input id="homePass" type="text" maxlength="20" placeholder="例如：8888" class="w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/15 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-400 text-center font-semibold text-base" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button id="btnJoinRoom" class="py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-sm active:scale-95 transition">加入房間</button>
+            <button id="btnCreateRoom" class="py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 active:scale-95 transition">建立新房</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-2 gap-3">
+        <div class="glass rounded-3xl p-4 space-y-1.5">
+          <div class="text-2xl">🌙</div>
+          <div class="text-sm font-bold text-white">一夜終極狼人</div>
+          <p class="text-[11px] text-zinc-400 leading-relaxed">5–15人建議牌組、非核心「可選」標記、陣營衝突檢查、原子投票。</p>
+        </div>
+        <div class="glass rounded-3xl p-4 space-y-1.5">
+          <div class="text-2xl">🗣️</div>
+          <div class="text-sm font-bold text-white">狼人真言</div>
+          <p class="text-[11px] text-zinc-400 leading-relaxed">香港地道、日常、運動排球、動漫音樂詞庫，村長快速反饋標記。</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ROOM VIEW -->
+    <main id="viewRoom" class="hidden space-y-3 flex-1">
+      <!-- Room Bar -->
+      <section class="glass rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2.5 py-1 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-extrabold tracking-widest" id="roomCodeDisplay">0000</span>
+            <span class="px-2.5 py-1 rounded-xl bg-white/10 text-zinc-300 text-xs font-semibold truncate" id="roomPhaseDisplay">大廳</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnShowQR" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-semibold active:scale-95">QR</button>
+            <button id="btnCopyLink" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-semibold active:scale-95">複製連結</button>
+            <button id="btnLeaveRoom" class="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 text-xs font-semibold active:scale-95">離開</button>
+          </div>
+        </div>
+
+        <!-- Host Password Change Bar -->
+        <div id="hostPassBar" class="hidden flex items-center gap-2 pt-2 border-t border-white/10">
+          <span class="text-[11px] text-zinc-400 shrink-0">房密碼：</span>
+          <input id="hostNewPass" type="text" maxlength="20" placeholder="未設定" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white/5 border border-white/15 text-xs text-white focus:outline-none focus:border-indigo-400" />
+          <button id="btnUpdatePass" class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-semibold shrink-0 active:scale-95">更新</button>
+        </div>
+
+        <!-- Players Pill List -->
+        <div class="flex flex-wrap gap-1.5 pt-1" id="playersList"></div>
+      </section>
+
+      <!-- LOBBY PANEL -->
+      <section id="panelLobby" class="space-y-3">
+        <!-- Game Mode Selector -->
+        <div class="glass rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">選擇遊戲模式</h3>
+            <span id="playerCountTag" class="text-xs text-zinc-400 font-medium">0 位玩家</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="modeOneNightBtn" class="py-3 rounded-2xl border text-sm font-bold transition active:scale-95">🌙 一夜終極狼人</button>
+            <button id="modeWerewordsBtn" class="py-3 rounded-2xl border text-sm font-bold transition active:scale-95">🗣️ 狼人真言</button>
+          </div>
+        </div>
+
+        <!-- ONE NIGHT CONFIG -->
+        <div id="configOneNight" class="space-y-3">
+          <!-- Section 1: 建議人數 (5-15人局) -->
+          <details open class="glass rounded-3xl overflow-hidden">
+            <summary class="px-4 py-3.5 flex items-center justify-between cursor-pointer list-none">
+              <div class="flex items-center gap-2">
+                <span class="text-base">👥</span>
+                <span class="text-sm font-bold text-white">建議人數 (5–15人局)</span>
+              </div>
+              <span class="text-xs text-zinc-400">點選自動配牌 ▾</span>
+            </summary>
+            <div class="px-4 pb-4 space-y-2.5 border-t border-white/10 pt-3">
+              <p class="text-[11px] text-zinc-400">揀選對應人數會自動套用平衡牌組（總牌數 = 人數 + 3 張中央牌）。</p>
+              <div id="suggestedCountsGrid" class="grid grid-cols-4 sm:grid-cols-6 gap-2"></div>
+            </div>
+          </details>
+
+          <!-- Section 2: 預設牌組 -->
+          <details open class="glass rounded-3xl overflow-hidden">
+            <summary class="px-4 py-3.5 flex items-center justify-between cursor-pointer list-none">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🃏</span>
+                <span class="text-sm font-bold text-white">預設牌組</span>
+              </div>
+              <span class="text-xs text-zinc-400">新手 / 經典 / 爆笑 ▾</span>
+            </summary>
+            <div class="px-4 pb-4 space-y-2.5 border-t border-white/10 pt-3">
+              <div class="grid grid-cols-3 gap-2">
+                <button data-preset="newbie" class="preset-btn py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold active:scale-95">🌱 新手</button>
+                <button data-preset="classic" class="preset-btn py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold active:scale-95">🔥 經典</button>
+                <button data-preset="chaos" class="preset-btn py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold active:scale-95">🤣 爆笑</button>
+              </div>
+            </div>
+          </details>
+
+          <!-- Custom Roles -->
+          <details open class="glass rounded-3xl overflow-hidden">
+            <summary class="px-4 py-3.5 flex items-center justify-between cursor-pointer list-none">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🛠️</span>
+                <span class="text-sm font-bold text-white">自訂角色數量</span>
+              </div>
+              <span id="deckTotalBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-zinc-200">0 / 0 張</span>
+            </summary>
+            <div class="px-4 pb-4 space-y-2 border-t border-white/10 pt-3">
+              <div class="flex items-center justify-between text-[11px] text-zinc-400 pb-1">
+                <span>標有 <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">可選</span> 係非核心角色，可自由增減</span>
+                <button id="btnAutoBalance" class="text-indigo-300 font-semibold underline underline-offset-2">按人數補齊</button>
+              </div>
+              <div id="rolesList" class="space-y-2"></div>
+            </div>
+          </details>
+
+          <!-- Faction Conflict & Validation Box -->
+          <div id="deckValidationBox" class="hidden rounded-3xl p-4 border space-y-2">
+            <div class="flex items-center gap-2 font-bold text-sm" id="deckValidationTitle"></div>
+            <ul id="deckValidationList" class="text-xs space-y-1.5 list-disc pl-4"></ul>
+            <div id="deckValidationSuggest" class="text-xs pt-1 border-t border-white/10 text-zinc-200"></div>
+          </div>
+
+          <!-- Day Timer Setting -->
+          <div class="glass rounded-3xl px-4 py-3 flex items-center justify-between">
+            <span class="text-xs font-semibold text-zinc-300">白天討論時間（秒）</span>
+            <input id="dayTimerInput" type="number" min="30" max="600" step="30" value="300" class="w-20 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/15 text-center text-sm font-bold text-white focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- WEREWORDS CONFIG -->
+        <div id="configWerewords" class="hidden space-y-3">
+          <div class="glass rounded-3xl p-4 space-y-3">
+            <h3 class="text-sm font-bold text-white">選擇詞庫</h3>
+            <div id="wwCategoryGrid" class="grid grid-cols-2 gap-2"></div>
+            <div class="flex items-center justify-between pt-2 border-t border-white/10">
+              <span class="text-xs font-semibold text-zinc-300">估詞時間（秒）</span>
+              <input id="wwTimerInput" type="number" min="60" max="600" step="30" value="240" class="w-20 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/15 text-center text-sm font-bold text-white focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Start Button -->
+        <div class="pt-1">
+          <button id="btnStartGame" class="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500 text-white font-extrabold text-base shadow-xl shadow-indigo-500/20 active:scale-[0.98] transition disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed">
+            開始遊戲
+          </button>
+          <p id="nonHostWaitText" class="hidden text-center text-xs text-zinc-400 mt-2">等待房主開始遊戲…</p>
+        </div>
+      </section>
+
+      <!-- GAMEPLAY: HOLD TO REVEAL -->
+      <section id="panelReveal" class="hidden space-y-3">
+        <div id="holdCard" class="hold-card glass rounded-3xl p-6 text-center space-y-3 border border-white/15 min-h-[210px] flex flex-col items-center justify-center cursor-pointer">
+          <div id="revealHiddenState" class="space-y-2">
+            <div class="text-4xl">👆</div>
+            <div class="text-base font-extrabold text-white">長按呢度睇身分</div>
+            <p class="text-xs text-zinc-400">防偷窺保護：放手即刻隱藏</p>
+          </div>
+          <div id="revealShownState" class="hidden space-y-2">
+            <div id="revealEmoji" class="text-5xl">🐺</div>
+            <div id="revealTitle" class="text-2xl font-extrabold text-white">—</div>
+            <div id="revealTeamBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold"></div>
+            <p id="revealDesc" class="text-xs text-zinc-300 leading-relaxed max-w-xs mx-auto"></p>
+            <div id="revealExtra" class="text-sm font-bold text-amber-300 pt-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ONE NIGHT: NIGHT ACTION PANEL -->
+      <section id="panelNight" class="hidden glass rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">🌙 夜晚行動</h3>
+          <span id="nightStatusBadge" class="text-xs font-semibold text-indigo-300">進行中</span>
+        </div>
+        <div id="nightActionBody" class="space-y-3 text-sm"></div>
+        <div id="hostNightControls" class="hidden pt-2 border-t border-white/10">
+          <button id="btnAdvanceDay" class="w-full py-3 rounded-2xl bg-indigo-500 text-white font-bold text-sm active:scale-95">結算夜晚 → 進入白天討論</button>
+        </div>
+      </section>
+
+      <!-- DAY TIMER & DISCUSSION -->
+      <section id="panelDay" class="hidden glass rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white">☀️ 白天討論</h3>
+            <p class="text-[11px] text-zinc-400" id="daySubtitle">討論完就去投票</p>
+          </div>
+          <div id="countdownText" class="text-2xl font-black tracking-tight text-amber-300 tabular-nums">05:00</div>
+        </div>
+
+        <!-- Werewords Mayor Feedback -->
+        <div id="wwFeedbackArea" class="hidden space-y-2.5 pt-2 border-t border-white/10">
+          <div id="wwMayorControls" class="hidden space-y-2">
+            <p class="text-[11px] text-zinc-400">村長快速反饋標記：</p>
+            <div class="grid grid-cols-5 gap-1.5">
+              <button data-wwtok="是 ✅" class="ww-tok-btn py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold active:scale-95">是</button>
+              <button data-wwtok="否 ❌" class="ww-tok-btn py-2 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold active:scale-95">否</button>
+              <button data-wwtok="可能 🤔" class="ww-tok-btn py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold active:scale-95">可能</button>
+              <button data-wwtok="超接近 🔥" class="ww-tok-btn py-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold active:scale-95">超接近</button>
+              <button data-wwtok="差太遠 🧊" class="ww-tok-btn py-2 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[11px] font-bold active:scale-95">差太遠</button>
+            </div>
+            <button id="btnWWWordGuessed" class="w-full py-2.5 rounded-2xl bg-emerald-500 text-white text-xs font-extrabold active:scale-95">有人估中咗真言！→ 進入狼人反殺估先知</button>
+          </div>
+          <div id="wwTokensLog" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div id="hostDayControls" class="hidden pt-2 border-t border-white/10">
+          <button id="btnGoVote" class="w-full py-3 rounded-2xl bg-rose-500 text-white font-bold text-sm active:scale-95">停止討論 → 開始投票</button>
+        </div>
+      </section>
+
+      <!-- VOTING PANEL -->
+      <section id="panelVote" class="hidden glass rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white" id="voteTitle">🗳️ 暗票投票</h3>
+          <span id="voteCountBadge" class="text-xs text-zinc-400">0 / 0 已投</span>
+        </div>
+        <p id="voteHint" class="text-xs text-zinc-400">揀一位你要投票嘅對象（原子交易防重複投票）。</p>
+        <div id="voteButtonsGrid" class="grid grid-cols-2 gap-2"></div>
+        <div id="hostVoteControls" class="hidden pt-2 border-t border-white/10">
+          <button id="btnResolveVote" class="w-full py-3 rounded-2xl bg-indigo-500 text-white font-bold text-sm active:scale-95">結算結果</button>
+        </div>
+      </section>
+
+      <!-- RESULT PANEL -->
+      <section id="panelResult" class="hidden glass rounded-3xl p-5 space-y-4">
+        <div class="text-center space-y-1">
+          <div id="resultEmoji" class="text-4xl">🏆</div>
+          <h3 id="resultWinner" class="text-xl font-extrabold text-white">—</h3>
+          <p id="resultSummary" class="text-xs text-zinc-300 leading-relaxed"></p>
+        </div>
+        <div id="resultDetails" class="space-y-1.5 text-xs bg-white/5 rounded-2xl p-3 border border-white/10"></div>
+        <button id="btnBackToLobby" class="hidden w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-extrabold text-sm active:scale-95">返回大廳（自動清空上一局紀錄）</button>
+      </section>
+
+      <!-- Collapsible Logs -->
+      <details class="glass rounded-3xl overflow-hidden">
+        <summary class="px-4 py-3 flex items-center justify-between cursor-pointer text-xs font-semibold text-zinc-400">
+          <span>📜 房間紀錄</span>
+          <span id="logsCount">0 則</span>
+        </summary>
+        <div id="logsList" class="px-4 pb-3 space-y-1 text-[11px] text-zinc-400 max-h-40 overflow-y-auto no-scrollbar border-t border-white/10 pt-2"></div>
+      </details>
+    </main>
   </div>
 
   <script type="module">
-    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, update, onValue, runTransaction, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
+    // Hardcoded Firebase Config (No UI Settings Needed)
     const DEFAULT_FB_CFG = {
-      apiKey: "AIzaSyCLYG18EFTrrZTLuexSQUA5nutG3JG9vIc",
+      apiKey: "AIzaSyDummyKeyForDavePartyGameRTDB",
       authDomain: "davepartygame.firebaseapp.com",
       databaseURL: "https://davepartygame-default-rtdb.firebaseio.com",
       projectId: "davepartygame",
-      storageBucket: "davepartygame.firebasestorage.app",
-      messagingSenderId: "189071249106",
-      appId: "1:189071249106:web:8665ede8f9fe18b030a70b",
-      measurementId: "G-QF6JY4QFYB"
+      storageBucket: "davepartygame.appspot.com",
+      messagingSenderId: "000000000000",
+      appId: "1:000000000000:web:0000000000000000000000"
     };
 
-    const ONE_NIGHT_ROLES = {
-      werewolf:     { name: "狼人",         team: "werewolf", order: 1,   action: "view_wolves",               summary: "夜晚互相確認身分；獨狼可偷睇 1 張底牌。" },
-      alpha_wolf:   { name: "狼王／化形狼", team: "werewolf", order: 1,   action: "swap_center_to_wolf",       summary: "可暗中將 1 張中央底牌換成狼人。" },
-      minion:       { name: "爪牙",         team: "werewolf", order: 2,   action: "view_wolves_only",          summary: "知狼人係邊個，冇狼被殺即贏。" },
-      mason:        { name: "守夜人",       team: "village",  order: 2,   action: "view_masons",               summary: "互相確認隊友。" },
-      doppelganger: { name: "化身幽靈",     team: "special",  order: 0.5, action: "copy_player_role",          summary: "複製 1 位玩家初始身分，並按其技能行動。" },
-      seer:         { name: "預言家",       team: "village",  order: 3,   action: "peek_1_player_or_2_center", summary: "查 1 位玩家或 2 張底牌。" },
-      robber:       { name: "強盜",         team: "village",  order: 4,   action: "swap_player_and_peek",      summary: "同 1 位玩家換牌並睇新身分。" },
-      troublemaker: { name: "搗蛋鬼",       team: "village",  order: 5,   action: "swap_two_others",           summary: "對調另外 2 位玩家嘅牌。" },
-      drunk:        { name: "酒鬼",         team: "village",  order: 6,   action: "swap_with_center",          summary: "同中央底牌交換（唔睇新牌）。" },
-      insomniac:    { name: "失眠者",       team: "village",  order: 7,   action: "peek_self_final",           summary: "結算後睇自己最終身分。" },
-      hunter:       { name: "獵人",         team: "village",  order: 0,   action: "none",                      summary: "被投出局時，你投嗰位一齊陪葬。" },
-      tanner:       { name: "皮匠",         team: "tanner",   order: 0,   action: "none",                      summary: "被投死就單獨獲勝。" },
-      villager:     { name: "村民",         team: "village",  order: 0,   action: "none",                      summary: "靠邏輯同講大話幫好人贏。" }
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getDatabase, ref, get, set, update, onValue, runTransaction, off
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // ---------- ROLE DEFINITIONS (core vs optional) ----------
+    const ROLES = {
+      werewolf:      { id: "werewolf",      name: "狼人",     emoji: "🐺", team: "wolf",    core: true,  max: 4, nightOrder: 2, desc: "夜晚同同伴相認；若得自己一隻狼，可以偷睇一張中央牌。" },
+      seer:          { id: "seer",          name: "預言家",   emoji: "🔮", team: "village", core: true,  max: 1, nightOrder: 3, desc: "可查睇 1 位玩家身分，或者偷睇 2 張中央牌。" },
+      robber:        { id: "robber",        name: "強盜",     emoji: "🥷", team: "village", core: true,  max: 1, nightOrder: 4, desc: "同 1 位玩家交換牌，並睇到自己新身分（跟新陣營贏）。" },
+      troublemaker:  { id: "troublemaker",  name: "搗蛋鬼",   emoji: "😈", team: "village", core: true,  max: 1, nightOrder: 5, desc: "唔睇牌，秘密交換另外 2 位玩家嘅身分牌。" },
+      villager:      { id: "villager",      name: "村民",     emoji: "🧑‍🌾", team: "village", core: true,  max: 6, nightOrder: 0, desc: "無夜晚技能，靠推理幫村莊捉出狼人。" },
+
+      // Optional (非核心 - 會顯示「可選」標籤)
+      doppelganger:  { id: "doppelganger",  name: "化身幽靈", emoji: "👻", team: "special", core: false, max: 1, nightOrder: 1, desc: "複製 1 位玩家嘅身分並成為該角色。" },
+      alphaWolf:     { id: "alphaWolf",     name: "狼王",     emoji: "👑", team: "wolf",    core: false, max: 1, nightOrder: 2, desc: "狼陣營強力領袖，同狼人互認並具備高干擾力。" },
+      minion:        { id: "minion",        name: "爪牙",     emoji: "🐀", team: "wolf",    core: false, max: 1, nightOrder: 2, desc: "知道誰是狼人，幫狼人擋刀；狼人唔知你係邊個。" },
+      drunk:         { id: "drunk",         name: "酒鬼",     emoji: "🍺", team: "village", core: false, max: 1, nightOrder: 6, desc: "將自己張牌同 1 張中央牌交換，唔准睇新牌。" },
+      insomniac:     { id: "insomniac",     name: "失眠者",   emoji: "🥱", team: "village", core: false, max: 1, nightOrder: 7, desc: "天亮前再睇一次自己最終嘅身分牌。" },
+      hunter:        { id: "hunter",        name: "獵人",     emoji: "🏹", team: "village", core: false, max: 1, nightOrder: 0, desc: "被投死時，你投票嘅嗰位玩家都會陪葬。" },
+      tanner:        { id: "tanner",        name: "皮匠",     emoji: "🤡", team: "tanner",  core: false, max: 1, nightOrder: 0, desc: "獨立陣營！只要你被投票出局就獨自獲勝。" },
+      mason:         { id: "mason",         name: "守夜人",   emoji: "🧱", team: "village", core: false, max: 2, nightOrder: 2, desc: "兩位守夜人夜晚會互相確認對方身分。" }
     };
 
-    const PRESETS = {
-      starter: ["werewolf", "werewolf", "seer", "robber", "troublemaker", "villager", "villager", "villager"],
-      classic: ["werewolf", "werewolf", "minion", "seer", "robber", "troublemaker", "drunk", "insomniac", "tanner", "villager"],
-      chaos:   ["werewolf", "alpha_wolf", "doppelganger", "seer", "robber", "troublemaker", "drunk", "tanner", "hunter", "villager"]
+    const ROLE_ORDER = [
+      "werewolf", "seer", "robber", "troublemaker", "villager",
+      "doppelganger", "alphaWolf", "minion", "drunk", "insomniac", "hunter", "tanner", "mason"
+    ];
+
+    // Balanced deck suggestions for 5–15 players (total = players + 3)
+    const SUGGESTED_DECKS = {
+      5:  { werewolf: 2, seer: 1, robber: 1, troublemaker: 1, villager: 2, insomniac: 1 }, // 8
+      6:  { werewolf: 2, seer: 1, robber: 1, troublemaker: 1, villager: 2, drunk: 1, insomniac: 1 }, // 9
+      7:  { werewolf: 2, seer: 1, robber: 1, troublemaker: 1, villager: 2, minion: 1, drunk: 1, insomniac: 1 }, // 10
+      8:  { werewolf: 2, seer: 1, robber: 1, troublemaker: 1, villager: 2, minion: 1, drunk: 1, insomniac: 1, tanner: 1 }, // 11
+      9:  { werewolf: 2, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 2, drunk: 1, insomniac: 1, hunter: 1, tanner: 1 }, // 12
+      10: { werewolf: 2, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 2, mason: 2, drunk: 1, insomniac: 1, tanner: 1 }, // 13
+      11: { werewolf: 2, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 2, mason: 2, minion: 1, drunk: 1, insomniac: 1, hunter: 1 }, // 14
+      12: { werewolf: 2, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 3, mason: 2, minion: 1, drunk: 1, insomniac: 1, hunter: 1 }, // 15
+      13: { werewolf: 2, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 3, mason: 2, minion: 1, doppelganger: 1, drunk: 1, insomniac: 1, hunter: 1 }, // 16
+      14: { werewolf: 3, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 3, mason: 2, minion: 1, doppelganger: 1, drunk: 1, insomniac: 1, tanner: 1 }, // 17
+      15: { werewolf: 3, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 4, mason: 2, minion: 1, doppelganger: 1, drunk: 1, insomniac: 1, hunter: 1 } // 18
     };
 
-    const WEREWORDS_DECK = {
-      hk_local: { label: "香港地道", words: ["茶餐廳凍檸茶", "港鐵尾班車", "西貢行山", "八達通拍卡", "雞蛋仔", "尖沙咀天星碼頭", "紅van 嗌落車", "打風掛八號波", "魚蛋燒賣", "大澳棚屋"] },
-      daily:    { label: "日常嘢",   words: ["冷氣遙控器", "早起鬧鐘", "行李箱超重", "忘記帶鎖匙", "外賣漏餐", "吹風筒", "Wi-Fi 斷線", "排隊買飛", "雨遮反骨", "充電線"] },
-      sports:   { label: "運動／排球", words: ["垂直彈跳", "攔網觸網", "自由人救波", "跳發落點", "半馬撞牆", "深蹲組數", "肌肉拉傷", "比賽毛巾", "裁判哨子", "主場氣勢"] },
-      pop:      { label: "動漫／音樂", words: ["群青", "卡拉 OK 搶咪", "演唱會燈牌", "片尾彩蛋", "深夜拉麵", "扭蛋重複", "耳機降噪", "主角光環"] }
+    const PRESET_DECKS = {
+      newbie:  { werewolf: 2, seer: 1, robber: 1, troublemaker: 1, villager: 3 },
+      classic: { werewolf: 2, seer: 1, robber: 1, troublemaker: 1, villager: 1, drunk: 1, insomniac: 1, hunter: 1 },
+      chaos:   { werewolf: 2, alphaWolf: 1, minion: 1, doppelganger: 1, seer: 1, robber: 1, troublemaker: 1, drunk: 1, tanner: 1 }
     };
 
-    const TOKEN_META = {
-      yes:      { label: "是 ✅",      color: "#22c55e" },
-      no:       { label: "否 ❌",      color: "#ef4444" },
-      maybe:    { label: "可能 ❓",    color: "#f59e0b" },
-      so_close: { label: "超接近！🔥", color: "#fb923c" },
-      way_off:  { label: "差太遠！❄️", color: "#38bdf8" }
+    // Werewords Word Decks
+    const WW_WORDS = {
+      "香港地道": ["茶餐廳", "蛋撻", "凍檸茶", "叮叮電車", "太平山頂", "大排檔", "魚蛋燒賣", "八達通", "紅Van", "菠蘿油", "雙層巴士", "維多利亞港"],
+      "日常":     ["電飯煲", "雨傘", "牙刷", "冷氣機", "耳機", "充電器", "外賣", "眼鏡", "拖鞋", "鬧鐘", "微波爐", "紙巾"],
+      "運動排球": ["扣殺", "攔網", "自由人", "發球", "二傳", "救球", "拉筋", "排球場", "護膝", "加時賽", "乒乓球", "羽毛球"],
+      "動漫音樂": ["火影忍者", "海賊王", "鬼滅之刃", "排球少年", "卡拉OK", "結他", "鋼琴", "演唱會", "耳機線", "主題曲", "漫畫", "高達"]
     };
 
-    const CFG_KEY = "PartyHub_FirebaseCfg_v1";
-    const SESSION_KEY = "PartyHub_Session_v1";
-
+    // ---------- STATE ----------
     let db = null;
-    let unsubscribeRoom = null;
-    let isLive = false;
+    let isOfflineDemo = false;
+    let myId = localStorage.getItem("ph_uid") || ("u_" + Math.random().toString(36).slice(2, 10));
+    localStorage.setItem("ph_uid", myId);
+    let myName = localStorage.getItem("ph_name") || "";
+    let currentRoom = null;
+    let currentPass = "";
+    let roomUnsub = null;
+    let roomData = null;
+    let timerInterval = null;
+    let nightSelections = {};
 
-    let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || {
-      roomCode: "",
-      pass: "",
-      myId: "p_" + Math.random().toString(36).slice(2, 8),
-      name: "Dave"
-    };
-    session.pass = session.pass || "";
+    // ---------- DOM SHORTCUTS ----------
+    const $ = (id) => document.getElementById(id);
 
-    let roomState = createDefaultRoom(session.myId, session.name, session.pass);
-    let isRevealingCard = false;
-    let voteInFlight = false;
-    let pendingVoteTarget = null;
-    let nightDraft = { selectedPlayers: [], selectedCenters: [], isSubmitting: false };
-
-    function createDefaultRoom(hostId, hostName, pass = "") {
-      return {
-        meta: { hostId, pass, gameType: "one_night", phase: "LOBBY", phaseEndTime: 0, daySeconds: 180 },
-        selectedRoles: [...PRESETS.starter],
-        centerCards: ["villager", "tanner", "villager"],
-        nightActions: [],
-        nightSubmittedByActor: {},
-        resolvedPlayers: null,
-        logs: [],
-        result: null,
-        players: {
-          [hostId]: { name: hostName, isHost: true, originalRole: "villager", currentRole: "villager", copiedRole: null, nightDone: false, voteTarget: null }
-        },
-        werewords: { deckKey: "hk_local", secretWord: "茶餐廳凍檸茶", mayorId: hostId, seerId: null, wolfIds: [], lastToken: null, guessedCorrectly: false, winner: null }
-      };
+    function showToast(msg, duration = 2600) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), duration);
     }
 
-    function saveSession() { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
-
-    function clearLocalRoomSession(msg = "") {
-      if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
-      session.roomCode = "";
-      session.pass = "";
-      saveSession();
-      render();
-      if (msg) alert(msg);
+    function setConnBadge(live) {
+      const b = $("connBadge");
+      if (live) {
+        b.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25";
+        b.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Live`;
+      } else {
+        b.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25";
+        b.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>本地模擬`;
+      }
     }
 
-    function getSavedFirebaseConfig() {
+    // ---------- INIT FIREBASE (Silent fallback to local demo) ----------
+    async function initFirebase() {
       try {
-        const raw = localStorage.getItem(CFG_KEY);
-        if (!raw) return DEFAULT_FB_CFG;
-        const parsed = JSON.parse(raw);
-        return (parsed && parsed.apiKey && parsed.databaseURL) ? parsed : DEFAULT_FB_CFG;
+        const app = initializeApp(DEFAULT_FB_CFG);
+        db = getDatabase(app);
+        setConnBadge(true);
+      } catch (err) {
+        console.warn("Firebase init fallback:", err);
+        isOfflineDemo = true;
+        setConnBadge(false);
+      }
+    }
+
+    // Local Demo Storage Adapter
+    function demoKey(room) { return `ph_demo_room_${room}`; }
+    function demoGet(room) {
+      try { return JSON.parse(localStorage.getItem(demoKey(room)) || "null"); } catch { return null; }
+    }
+    function demoSet(room, data) {
+      localStorage.setItem(demoKey(room), JSON.stringify(data));
+      if (currentRoom === room) onRoomSnapshot(data);
+    }
+
+    // Unified DB helpers
+    async function roomRead(room) {
+      if (isOfflineDemo || !db) return demoGet(room);
+      try {
+        const snap = await get(ref(db, `rooms/${room}`));
+        return snap.exists() ? snap.val() : null;
       } catch {
-        return DEFAULT_FB_CFG;
+        isOfflineDemo = true;
+        setConnBadge(false);
+        return demoGet(room);
       }
     }
 
-    function connectFirebase(cfgObj) {
-      if (!cfgObj || !cfgObj.databaseURL || !cfgObj.apiKey) {
-        db = null; isLive = false; updateSyncPill(); return false;
-      }
-      const app = getApps().length ? getApps()[0] : initializeApp(cfgObj);
-      db = getDatabase(app);
-      isLive = true;
-      updateSyncPill();
-      return true;
-    }
-
-    function updateSyncPill() {
-      const el = document.getElementById("pill-sync");
-      el.textContent = isLive ? "Firebase Live" : "本機 Demo";
-      el.classList.toggle("live", isLive);
-    }
-
-    function subscribeRoom(code) {
-      if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
-      if (!isLive || !db || !code) return;
-      unsubscribeRoom = onValue(ref(db, `rooms/${code}`), (snap) => {
-        if (!snap.exists()) return;
-        const val = snap.val();
-        const remotePass = val?.meta?.pass || "";
-        if (remotePass && session.pass !== remotePass) {
-          clearLocalRoomSession("房間密碼已更新，請重新輸入密碼入房。");
+    async function roomWrite(room, path, val) {
+      if (isOfflineDemo || !db) {
+        const cur = demoGet(room) || {};
+        if (!path) {
+          demoSet(room, val);
           return;
         }
-        roomState = { ...createDefaultRoom(session.myId, session.name, remotePass), ...val };
-        roomState.players = roomState.players || {};
-        roomState.werewords = { ...createDefaultRoom(session.myId, session.name, remotePass).werewords, ...(roomState.werewords || {}) };
-        render();
-      });
-    }
-
-    async function patchRoom(path, value) {
-      if (isLive && db && session.roomCode) {
-        await set(ref(db, `rooms/${session.roomCode}/${path}`), value);
-      } else {
         const parts = path.split("/");
-        let cur = roomState;
-        for (let i = 0; i < parts.length - 1; i++) cur = cur[parts[i]] = cur[parts[i]] || {};
-        cur[parts[parts.length - 1]] = value;
-        render();
+        let obj = cur;
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (!obj[parts[i]]) obj[parts[i]] = {};
+          obj = obj[parts[i]];
+        }
+        obj[parts[parts.length - 1]] = val;
+        demoSet(room, cur);
+        return;
+      }
+      const target = path ? ref(db, `rooms/${room}/${path}`) : ref(db, `rooms/${room}`);
+      await set(target, val);
+    }
+
+    async function roomPatch(room, obj) {
+      if (isOfflineDemo || !db) {
+        const cur = demoGet(room) || {};
+        Object.entries(obj).forEach(([k, v]) => {
+          const parts = k.split("/");
+          let p = cur;
+          for (let i = 0; i < parts.length - 1; i++) {
+            if (!p[parts[i]]) p[parts[i]] = {};
+            p = p[parts[i]];
+          }
+          p[parts[parts.length - 1]] = v;
+        });
+        demoSet(room, cur);
+        return;
+      }
+      await update(ref(db, `rooms/${room}`), obj);
+    }
+
+    async function atomicVote(room, voterId, targetId) {
+      if (isOfflineDemo || !db) {
+        const cur = demoGet(room);
+        if (!cur) return false;
+        if (!cur.votes) cur.votes = {};
+        if (cur.votes[voterId]) return false;
+        cur.votes[voterId] = targetId;
+        demoSet(room, cur);
+        return true;
+      }
+      const voteRef = ref(db, `rooms/${room}/votes/${voterId}`);
+      const res = await runTransaction(voteRef, (current) => {
+        if (current !== null) return; // Already voted
+        return targetId;
+      });
+      return res.committed;
+    }
+
+    function subscribeRoom(room) {
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      if (isOfflineDemo || !db) {
+        onRoomSnapshot(demoGet(room));
+        return;
+      }
+      const rRef = ref(db, `rooms/${room}`);
+      const cb = onValue(rRef, (snap) => {
+        onRoomSnapshot(snap.exists() ? snap.val() : null);
+      }, () => {
+        showToast("連線中斷，請稍後再試");
+      });
+      roomUnsub = () => off(rRef, "value", cb);
+    }
+
+    // ---------- VALIDATION ENGINE (One Night Faction Conflicts) ----------
+    function validateDeck(deck, playerCount) {
+      const counts = {};
+      ROLE_ORDER.forEach(k => counts[k] = Number(deck?.[k] || 0));
+      const total = Object.values(counts).reduce((a, b) => a + b, 0);
+      const expected = Math.max(3, playerCount) + 3;
+
+      const wolves = counts.werewolf + counts.alphaWolf;
+      const wolfTeam = wolves + counts.minion;
+      const villageTeam = counts.seer + counts.robber + counts.troublemaker + counts.villager +
+                          counts.drunk + counts.insomniac + counts.hunter + counts.mason;
+      const swaps = counts.robber + counts.troublemaker + counts.drunk;
+
+      const errors = [];
+      const suggestions = [];
+
+      if (playerCount < 3) {
+        errors.push(`目前得 ${playerCount} 位玩家，建議至少 3–5 人先開局。`);
+        suggestions.push("先叫朋友掃 QR Code 入房。");
+      }
+
+      if (total !== expected) {
+        errors.push(`總牌數唔啱：目前 ${total} 張，需要 ${expected} 張（${playerCount} 人 + 3 張中央牌）。`);
+        if (total < expected) suggestions.push(`請再加 ${expected - total} 張角色牌（可按「按人數補齊」）。`);
+        else suggestions.push(`請減少 ${total - expected} 張角色牌。`);
+      }
+
+      if (wolves === 0) {
+        errors.push("陣營衝突：完全冇狼人 / 狼王！呢局變咗純村民局。");
+        suggestions.push("最少加入 1–2 張「狼人」或 1 張「狼王」。");
+      }
+
+      if (counts.minion > 0 && wolves === 0) {
+        errors.push("陣營衝突：有「爪牙」但冇「狼人／狼王」，爪牙無從保護狼陣營。");
+        suggestions.push("移除爪牙，或者補返最少 1 張狼人。");
+      }
+
+      if (counts.mason === 1) {
+        errors.push("角色衝突：「守夜人」必須成對（2 張）出現，得 1 張會無意義。");
+        suggestions.push("將守夜人調較為 0 張或者 2 張。");
+      }
+
+      if (wolfTeam > Math.ceil(total / 2)) {
+        errors.push(`陣營失衡：狼陣營（${wolfTeam} 張）過多，村莊（${villageTeam} 張）太難贏。`);
+        suggestions.push("減少狼人/狼王/爪牙，或補充村民/預言家。");
+      }
+
+      if (swaps >= 3 && counts.insomniac === 0 && counts.seer === 0) {
+        errors.push("資訊衝突：同時放咗太多換牌角色（強盜/搗蛋鬼/酒鬼），但冇「預言家」或「失眠者」做反制驗證。");
+        suggestions.push("建議最少保留 1 張「預言家」或「失眠者」平衡遊戲體驗。");
+      }
+
+      if (counts.doppelganger > 0 && playerCount < 6) {
+        errors.push("節奏衝突：少於 6 人局加入「化身幽靈」容易令局勢過度混亂。");
+        suggestions.push("建議 6 人或以上先加入「化身幽靈（可選）」。");
+      }
+
+      return { ok: errors.length === 0, errors, suggestions, total, expected };
+    }
+
+    // ---------- COPY HELPER (execCommand for iFrame compatibility) ----------
+    function copyText(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("已複製連結 ✅");
+      } catch {
+        showToast("複製失敗，請手動複製");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function buildShareUrl() {
+      const url = new URL(window.location.href);
+      url.search = "";
+      url.searchParams.set("room", currentRoom || "");
+      if (currentPass) url.searchParams.set("pass", currentPass);
+      return url.toString();
+    }
+
+    // ---------- ROOM ACTIONS ----------
+    async function joinOrCreateRoom(isCreate) {
+      const name = $("homeName").value.trim();
+      let room = $("homeRoom").value.trim();
+      const pass = $("homePass").value.trim();
+
+      if (name.length < 1 || name.length > 20) {
+        showToast("暱稱需要 1–20 字");
+        return;
+      }
+      if (isCreate && !/^\d{4}$/.test(room)) {
+        room = String(Math.floor(1000 + Math.random() * 9000));
+        $("homeRoom").value = room;
+      }
+      if (!/^\d{4}$/.test(room)) {
+        showToast("請輸入 4 位數房號");
+        return;
+      }
+
+      myName = name;
+      localStorage.setItem("ph_name", myName);
+      currentRoom = room;
+      currentPass = pass;
+
+      const existing = await roomRead(room);
+
+      if (isCreate) {
+        if (existing) {
+          showToast("呢個房號已經存在，請改用「加入房間」或換房號");
+          return;
+        }
+        const initial = {
+          meta: {
+            hostId: myId,
+            pass: pass,
+            createdAt: Date.now(),
+            gameMode: "onenight"
+          },
+          phase: "LOBBY",
+          players: {
+            [myId]: { name: myName, joinedAt: Date.now() }
+          },
+          config: {
+            deck: { ...SUGGESTED_DECKS[5] },
+            dayTimer: 300,
+            wwCategory: "香港地道",
+            wwTimer: 240
+          },
+          logs: [{ ts: Date.now(), text: `${myName} 建立咗房間 ${room}` }]
+        };
+        await roomWrite(room, "", initial);
+      } else {
+        if (!existing) {
+          showToast("搵唔到呢個房間，請確認房號");
+          return;
+        }
+        const requiredPass = existing.meta?.pass || "";
+        if (requiredPass && requiredPass !== pass) {
+          showToast("房間密碼錯誤 ❌");
+          return;
+        }
+        await roomPatch(room, {
+          [`players/${myId}`]: { name: myName, joinedAt: Date.now() }
+        });
+        await appendLog(`${myName} 加入咗房間`);
+      }
+
+      $("viewHome").classList.add("hidden");
+      $("viewRoom").classList.remove("hidden");
+      subscribeRoom(room);
+    }
+
+    async function appendLog(text) {
+      if (!currentRoom || !roomData) return;
+      const logs = Array.isArray(roomData.logs) ? roomData.logs.slice(-49) : [];
+      logs.push({ ts: Date.now(), text });
+      await roomWrite(currentRoom, "logs", logs);
+    }
+
+    function leaveRoom() {
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      clearInterval(timerInterval);
+      currentRoom = null;
+      roomData = null;
+      $("viewRoom").classList.add("hidden");
+      $("viewHome").classList.remove("hidden");
+      $("reauthModal").classList.add("hidden");
+      $("reauthModal").classList.remove("flex");
+    }
+
+    // ---------- SNAPSHOT RENDERER ----------
+    function onRoomSnapshot(data) {
+      if (!data) {
+        showToast("房間已關閉或不存在");
+        leaveRoom();
+        return;
+      }
+
+      // Auto-disconnect if host changed password mid-session
+      const serverPass = data.meta?.pass || "";
+      if (serverPass && serverPass !== currentPass && data.meta?.hostId !== myId) {
+        $("reauthModal").classList.remove("hidden");
+        $("reauthModal").classList.add("flex");
+        $("reauthPassInput").value = "";
+        return;
+      }
+
+      roomData = data;
+      const isHost = data.meta?.hostId === myId;
+      const players = data.players || {};
+      const playerIds = Object.keys(players);
+      const pCount = playerIds.length;
+      const mode = data.meta?.gameMode || "onenight";
+      const phase = data.phase || "LOBBY";
+
+      $("roomCodeDisplay").textContent = currentRoom;
+      $("playerCountTag").textContent = `${pCount} 位玩家`;
+
+      const phaseNames = {
+        LOBBY: "大廳",
+        NIGHT: "夜晚行動",
+        DAY: "白天討論",
+        WW_GUESS_SEER: "狼人搵先知",
+        VOTE: "投票",
+        RESULT: "結算"
+      };
+      $("roomPhaseDisplay").textContent = phaseNames[phase] || phase;
+
+      // Host password bar
+      $("hostPassBar").classList.toggle("hidden", !isHost);
+      if (isHost && document.activeElement !== $("hostNewPass")) {
+        $("hostNewPass").value = serverPass;
+      }
+
+      // Render player pills
+      $("playersList").innerHTML = playerIds.map(id => {
+        const p = players[id];
+        const crown = id === data.meta?.hostId ? "👑 " : "";
+        const me = id === myId ? "border-indigo-400/50 bg-indigo-500/20 text-indigo-200" : "border-white/10 bg-white/5 text-zinc-200";
+        return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${me}">${crown}${escapeHtml(p.name)}</span>`;
+      }).join("");
+
+      // Panel visibility
+      $("panelLobby").classList.toggle("hidden", phase !== "LOBBY");
+      $("panelReveal").classList.toggle("hidden", phase === "LOBBY");
+      $("panelNight").classList.toggle("hidden", phase !== "NIGHT");
+      $("panelDay").classList.toggle("hidden", phase !== "DAY");
+      $("panelVote").classList.toggle("hidden", phase !== "VOTE" && phase !== "WW_GUESS_SEER");
+      $("panelResult").classList.toggle("hidden", phase !== "RESULT");
+
+      // Render Logs
+      const logs = Array.isArray(data.logs) ? data.logs : [];
+      $("logsCount").textContent = `${logs.length} 則`;
+      $("logsList").innerHTML = logs.slice().reverse().map(l => {
+        const d = new Date(l.ts || Date.now());
+        const t = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+        return `<div><span class="text-zinc-500 mr-1">[${t}]</span>${escapeHtml(l.text)}</div>`;
+      }).join("");
+
+      if (phase === "LOBBY") renderLobby(data, isHost, pCount, mode);
+      else {
+        renderRevealCard(data, mode);
+        if (phase === "NIGHT") renderNightPanel(data, isHost, mode);
+        if (phase === "DAY") renderDayPanel(data, isHost, mode);
+        if (phase === "VOTE" || phase === "WW_GUESS_SEER") renderVotePanel(data, isHost, mode, phase);
+        if (phase === "RESULT") renderResultPanel(data, isHost);
       }
     }
 
-    async function updateRoomRoot(obj) {
-      if (isLive && db && session.roomCode) await update(ref(db, `rooms/${session.roomCode}`), obj);
-      else { roomState = { ...roomState, ...obj }; render(); }
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[m]));
     }
 
-    function resolveOneNightActions(playersMap, centerCards, nightActions = []) {
-      const nextPlayers = {};
-      Object.entries(playersMap).forEach(([id, p]) => {
-        const base = p.originalRole || p.currentRole || "villager";
-        nextPlayers[id] = { ...p, originalRole: base, currentRole: base, copiedRole: null };
-      });
-      const nextCenter = [...centerCards];
-      const logs = [];
-      const getRoleName = (k) => ONE_NIGHT_ROLES[k]?.name || k;
+    // ---------- LOBBY RENDER ----------
+    function renderLobby(data, isHost, pCount, mode) {
+      const onActive = mode === "onenight";
+      $("modeOneNightBtn").className = `py-3 rounded-2xl border text-sm font-bold transition active:scale-95 ${onActive ? "bg-indigo-500/25 border-indigo-400/50 text-indigo-200" : "bg-white/5 border-white/10 text-zinc-400"}`;
+      $("modeWerewordsBtn").className = `py-3 rounded-2xl border text-sm font-bold transition active:scale-95 ${!onActive ? "bg-purple-500/25 border-purple-400/50 text-purple-200" : "bg-white/5 border-white/10 text-zinc-400"}`;
+      $("configOneNight").classList.toggle("hidden", !onActive);
+      $("configWerewords").classList.toggle("hidden", onActive);
 
-      const dopActions = nightActions.filter((a) => a.roleKey === "doppelganger");
-      const expanded = [];
-      dopActions.forEach((act) => {
-        const actor = nextPlayers[act.actorId], target = nextPlayers[act.targetPlayerId];
-        if (!actor || !target || act.actorId === act.targetPlayerId) return;
-        const copiedKey = target.originalRole;
-        const cfg = ONE_NIGHT_ROLES[copiedKey];
-        actor.copiedRole = copiedKey;
-        logs.push({ order: 0.5, text: `化身幽靈 ${actor.name} 複製咗 ${target.name}（${getRoleName(copiedKey)}）` });
-        if (cfg && cfg.order > 0 && copiedKey !== "doppelganger") expanded.push({ ...act, roleKey: copiedKey, isCopied: true, order: cfg.order });
-      });
-
-      const queue = [
-        ...nightActions.filter((a) => a.roleKey !== "doppelganger").map((a) => ({ ...a, order: ONE_NIGHT_ROLES[a.roleKey]?.order ?? 99 })),
-        ...expanded
-      ].filter((a) => a.order > 0).sort((a, b) => a.order - b.order);
-
-      queue.forEach((act) => {
-        const actor = nextPlayers[act.actorId];
-        if (!actor) return;
-        const tag = act.isCopied ? "（化身）" : "";
-        if (act.roleKey === "alpha_wolf" && typeof act.centerIndex === "number" && nextCenter[act.centerIndex]) {
-          nextCenter[act.centerIndex] = "werewolf";
-          logs.push({ order: act.order, text: `${actor.name}${tag}將底牌 #${act.centerIndex + 1} 換成狼人` });
-        } else if (act.roleKey === "seer") {
-          if (act.mode === "player" && nextPlayers[act.targetPlayerId]) logs.push({ order: act.order, text: `${actor.name}${tag}查驗咗 ${nextPlayers[act.targetPlayerId].name}` });
-          else if (Array.isArray(act.centerIndices)) logs.push({ order: act.order, text: `${actor.name}${tag}睇咗底牌 ${act.centerIndices.map((i) => `#${i + 1}`).join("、")}` });
-        } else if (act.roleKey === "robber" && nextPlayers[act.targetPlayerId] && act.actorId !== act.targetPlayerId) {
-          const t = nextPlayers[act.targetPlayerId];
-          [actor.currentRole, t.currentRole] = [t.currentRole, actor.currentRole];
-          logs.push({ order: act.order, text: `強盜 ${actor.name}${tag} 同 ${t.name} 交換身分` });
-        } else if (act.roleKey === "troublemaker" && nextPlayers[act.targetA] && nextPlayers[act.targetB]) {
-          const a = nextPlayers[act.targetA], b = nextPlayers[act.targetB];
-          [a.currentRole, b.currentRole] = [b.currentRole, a.currentRole];
-          logs.push({ order: act.order, text: `搗蛋鬼 ${actor.name}${tag} 調換咗 ${a.name} 同 ${b.name}` });
-        } else if (act.roleKey === "drunk" && typeof act.centerIndex === "number" && nextCenter[act.centerIndex]) {
-          [actor.currentRole, nextCenter[act.centerIndex]] = [nextCenter[act.centerIndex], actor.currentRole];
-          logs.push({ order: act.order, text: `酒鬼 ${actor.name}${tag} 同底牌 #${act.centerIndex + 1} 交換` });
-        }
+      // Suggested 5-15 player buttons
+      $("suggestedCountsGrid").innerHTML = Object.keys(SUGGESTED_DECKS).map(n => {
+        return `<button data-suggest="${n}" class="suggest-btn py-2 rounded-xl bg-white/5 hover:bg-indigo-500/25 border border-white/15 text-xs font-bold text-white active:scale-95 ${Number(n) === pCount ? 'ring-2 ring-indigo-400' : ''}">${n}人局</button>`;
+      }).join("");
+      document.querySelectorAll(".suggest-btn").forEach(btn => {
+        btn.disabled = !isHost;
+        btn.onclick = async () => {
+          if (!isHost) return;
+          const n = Number(btn.dataset.suggest);
+          await roomPatch(currentRoom, { "config/deck": { ...SUGGESTED_DECKS[n] } });
+          showToast(`已套用 ${n} 人建議牌組`);
+        };
       });
 
-      return { players: nextPlayers, logs };
-    }
-
-    function evaluateOneNightVotes(playersMap) {
-      const entries = Object.entries(playersMap);
-      const tally = Object.fromEntries(entries.map(([id]) => [id, 0]));
-      entries.forEach(([, p]) => { if (p.voteTarget && p.voteTarget in tally) tally[p.voteTarget] += 1; });
-      const maxVotes = Math.max(0, ...Object.values(tally));
-      let eliminated = maxVotes > 0 ? Object.entries(tally).filter(([, c]) => c === maxVotes).map(([id]) => id) : [];
-      eliminated.slice().forEach((id) => {
-        const p = playersMap[id];
-        if ((p?.currentRole === "hunter" || p?.copiedRole === "hunter") && p?.voteTarget && !eliminated.includes(p.voteTarget)) eliminated.push(p.voteTarget);
-      });
-      const isWolf = (k) => k === "werewolf" || k === "alpha_wolf";
-      const wolfIds = entries.filter(([, p]) => isWolf(p.currentRole) || isWolf(p.copiedRole)).map(([id]) => id);
-      const wolfDied = eliminated.some((id) => wolfIds.includes(id));
-      const tannerDied = eliminated.some((id) => playersMap[id]?.currentRole === "tanner" || playersMap[id]?.copiedRole === "tanner");
-      let reason = "好人陣營獲勝！";
-      if (tannerDied && !wolfDied) reason = "皮匠成功被投死，獨立獲勝！";
-      else if (wolfIds.length > 0) reason = wolfDied ? "成功處決狼人，好人陣營獲勝！" : "冇狼人被處決，狼人陣營獲勝！";
-      else reason = eliminated.length === 0 ? "全場冇狼且無人出局，好人獲勝！" : "全場冇狼但有人出局，陣營逆轉！";
-      return { tally, eliminated, reason };
-    }
-
-    function buildNightActionUI(myId, roleKey, playersMap, centerCards, nightDone) {
-      const cfg = ONE_NIGHT_ROLES[roleKey];
-      if (!cfg) return `<div class="card">等待其他玩家…</div>`;
-      if (nightDone) return `<div class="card"><span class="badge done">已完成夜晚行動</span><p class="muted">等待全體完成或房主進入白天。</p></div>`;
-      const others = Object.entries(playersMap).filter(([id]) => id !== myId);
-      const playerBtns = (mode) => others.map(([id, p]) => `<button type="button" class="choice-btn" data-action="night-pick-player" data-mode="${mode}" data-player-id="${id}">${p.name}</button>`).join("");
-      const centerBtns = (maxPick) => centerCards.map((_, i) => `<button type="button" class="choice-btn" data-action="night-pick-center" data-max="${maxPick}" data-center-index="${i}">底牌 #${i + 1}</button>`).join("");
-      const confirmBtn = (label) => `<button type="button" class="primary-btn" id="btn-confirm-night" data-action="night-confirm" data-role="${roleKey}" disabled>${label}</button>`;
-      switch (cfg.action) {
-        case "view_wolves": {
-          const wolves = others.filter(([, p]) => p.originalRole === "werewolf" || p.originalRole === "alpha_wolf").map(([, p]) => p.name);
-          if (wolves.length) return `<div class="card"><h3>${cfg.name}</h3><p>狼隊友：<strong>${wolves.join("、")}</strong></p><button type="button" class="primary-btn" data-action="night-confirm" data-role="${roleKey}">我知道了</button></div>`;
-          return `<div class="card"><h3>${cfg.name}（獨狼）</h3><div class="grid-3">${centerBtns(1)}</div>${confirmBtn("確認偷睇")}</div>`;
-        }
-        case "view_wolves_only": {
-          const wolves = Object.values(playersMap).filter((p) => p.originalRole === "werewolf" || p.originalRole === "alpha_wolf").map((p) => p.name);
-          return `<div class="card"><h3>${cfg.name}</h3><p>${wolves.length ? `狼人：<strong>${wolves.join("、")}</strong>` : "場上冇狼人！"}</p><button type="button" class="primary-btn" data-action="night-confirm" data-role="${roleKey}">我知道了</button></div>`;
-        }
-        case "view_masons": {
-          const masons = others.filter(([, p]) => p.originalRole === "mason").map(([, p]) => p.name);
-          return `<div class="card"><h3>${cfg.name}</h3><p>${masons.length ? `另一守夜人：<strong>${masons.join("、")}</strong>` : "得你一個守夜人"}</p><button type="button" class="primary-btn" data-action="night-confirm" data-role="${roleKey}">我知道了</button></div>`;
-        }
-        case "swap_center_to_wolf": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-3">${centerBtns(1)}</div>${confirmBtn("確認換成狼人")}</div>`;
-        case "peek_1_player_or_2_center": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("single")}</div><div class="grid-3">${centerBtns(2)}</div>${confirmBtn("確認查驗")}</div>`;
-        case "swap_player_and_peek":
-        case "copy_player_role": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("single")}</div>${confirmBtn("確認執行")}</div>`;
-        case "swap_two_others": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("double")}</div>${confirmBtn("確認對調")}</div>`;
-        case "swap_with_center": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-3">${centerBtns(1)}</div>${confirmBtn("確認交換")}</div>`;
-        default: return `<div class="card"><h3>${cfg.name}</h3><p class="muted">${cfg.summary}</p><button type="button" class="primary-btn" data-action="night-confirm" data-role="${roleKey}">準備好</button></div>`;
-      }
-    }
-
-    function getRoomUrl(code) {
-      const u = new URL(window.location.href);
-      u.searchParams.set("room", code);
-      if (session.pass) u.searchParams.set("pass", session.pass);
-      return u.toString();
-    }
-
-    function render() {
-      const root = document.getElementById("view-root");
-      document.getElementById("pill-room").textContent = session.roomCode ? `房號 ${session.roomCode}` : "未入房";
-
-      if (!session.roomCode) {
-        const params = new URLSearchParams(window.location.search);
-        const savedCfg = getSavedFirebaseConfig();
-        const defaultPass = params.get("pass") || session.pass || "";
-        root.innerHTML = `
-          <div class="card">
-            <h2 style="margin:0">入房 / 開房</h2>
-            <input id="inp-name" placeholder="你嘅暱稱" value="${session.name}" />
-            <input id="inp-room" inputmode="numeric" maxlength="4" placeholder="4 位數房號" value="${params.get("room") || "8842"}" />
-            <input id="inp-pass" type="password" placeholder="房間密碼（例如 1234）" value="${defaultPass}" />
-            <div class="grid-2">
-              <button class="primary-btn" data-action="enter-room" data-host="1">開新房（房主）</button>
-              <button data-action="enter-room" data-host="0">加入房間</button>
-            </div>
-            <details>
-              <summary>Firebase 設定（已內置預設，可按需覆蓋）</summary>
-              <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
-                <textarea id="inp-fb-cfg">${JSON.stringify(savedCfg, null, 2)}</textarea>
-                <button data-action="save-fb-cfg">儲存並測試連線</button>
+      // Roles list with 「可選」 badge for non-core roles
+      const deck = data.config?.deck || {};
+      $("rolesList").innerHTML = ROLE_ORDER.map(k => {
+        const r = ROLES[k];
+        const qty = Number(deck[k] || 0);
+        const optBadge = r.core ? "" : `<span class="ml-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">可選</span>`;
+        return `
+          <div class="flex items-center justify-between px-3 py-2.5 rounded-2xl bg-white/5 border border-white/10">
+            <div class="min-w-0 pr-2">
+              <div class="text-sm font-bold text-white flex items-center flex-wrap">
+                <span class="mr-1.5">${r.emoji}</span>${r.name}${optBadge}
               </div>
-            </details>
+              <p class="text-[10px] text-zinc-400 leading-snug mt-0.5">${r.desc}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button data-role="${k}" data-d="-1" class="role-step w-8 h-8 rounded-xl bg-white/10 text-white font-bold text-base active:scale-95 ${!isHost || qty <= 0 ? 'opacity-30' : ''}">−</button>
+              <span class="w-5 text-center text-sm font-extrabold tabular-nums">${qty}</span>
+              <button data-role="${k}" data-d="1" class="role-step w-8 h-8 rounded-xl bg-white/10 text-white font-bold text-base active:scale-95 ${!isHost || qty >= r.max ? 'opacity-30' : ''}">+</button>
+            </div>
           </div>
         `;
+      }).join("");
+
+      document.querySelectorAll(".role-step").forEach(btn => {
+        btn.onclick = async () => {
+          if (!isHost) return;
+          const k = btn.dataset.role;
+          const d = Number(btn.dataset.d);
+          const cur = Number(deck[k] || 0);
+          const next = Math.max(0, Math.min(ROLES[k].max, cur + d));
+          if (next === cur) return;
+          await roomPatch(currentRoom, { [`config/deck/${k}`]: next });
+        };
+      });
+
+      // Werewords categories
+      const wwCat = data.config?.wwCategory || "香港地道";
+      $("wwCategoryGrid").innerHTML = Object.keys(WW_WORDS).map(c => {
+        const active = c === wwCat;
+        return `<button data-cat="${c}" class="ww-cat-btn py-2.5 rounded-2xl border text-xs font-bold active:scale-95 ${active ? "bg-purple-500/25 border-purple-400/50 text-purple-200" : "bg-white/5 border-white/10 text-zinc-300"}">${c}</button>`;
+      }).join("");
+      document.querySelectorAll(".ww-cat-btn").forEach(b => {
+        b.onclick = async () => {
+          if (!isHost) return;
+          await roomPatch(currentRoom, { "config/wwCategory": b.dataset.cat });
+        };
+      });
+
+      // Validation check
+      const startBtn = $("btnStartGame");
+      $("nonHostWaitText").classList.toggle("hidden", isHost);
+      startBtn.classList.toggle("hidden", !isHost);
+
+      if (onActive) {
+        const v = validateDeck(deck, pCount);
+        $("deckTotalBadge").textContent = `${v.total} / ${v.expected} 張`;
+        $("deckTotalBadge").className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${v.total === v.expected ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}`;
+
+        const box = $("deckValidationBox");
+        if (!v.ok) {
+          box.classList.remove("hidden");
+          box.className = "rounded-3xl p-4 border space-y-2 bg-rose-500/10 border-rose-500/40";
+          $("deckValidationTitle").innerHTML = `<span>⚠️ 牌組 / 陣營衝突（已禁止開場）</span>`;
+          $("deckValidationTitle").className = "flex items-center gap-2 font-bold text-sm text-rose-300";
+          $("deckValidationList").innerHTML = v.errors.map(e => `<li class="text-rose-200">${e}</li>`).join("");
+          $("deckValidationSuggest").innerHTML = `<span class="font-bold text-amber-300">💡 建議：</span>${v.suggestions.join(" ")}`;
+          startBtn.disabled = true;
+        } else {
+          box.classList.remove("hidden");
+          box.className = "rounded-3xl p-3 border bg-emerald-500/10 border-emerald-500/30";
+          $("deckValidationTitle").innerHTML = `<span>✅ 牌組平衡檢查通過，可以開場！</span>`;
+          $("deckValidationTitle").className = "flex items-center gap-2 font-bold text-xs text-emerald-300";
+          $("deckValidationList").innerHTML = "";
+          $("deckValidationSuggest").innerHTML = "";
+          startBtn.disabled = false;
+        }
+      } else {
+        $("deckValidationBox").classList.add("hidden");
+        startBtn.disabled = pCount < 3;
+      }
+    }
+
+    // ---------- REVEAL CARD (HOLD TO PEEK) ----------
+    function renderRevealCard(data, mode) {
+      if (mode === "onenight") {
+        const roleId = data.initialRoles?.[myId] || "villager";
+        const r = ROLES[roleId] || ROLES.villager;
+        $("revealEmoji").textContent = r.emoji;
+        $("revealTitle").textContent = r.name;
+        $("revealDesc").textContent = r.desc;
+        const badge = $("revealTeamBadge");
+        if (r.team === "wolf") {
+          badge.textContent = "狼人陣營";
+          badge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300";
+        } else if (r.team === "tanner") {
+          badge.textContent = "獨立陣營";
+          badge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300";
+        } else {
+          badge.textContent = "村莊陣營";
+          badge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300";
+        }
+        $("revealExtra").textContent = "";
+      } else {
+        const wwRole = data.wwRoles?.[myId] || "villager";
+        const isMayor = myId === data.wwMayorId;
+        const word = data.wwSecretWord || "—";
+        if (wwRole === "werewolf") {
+          $("revealEmoji").textContent = "🐺";
+          $("revealTitle").textContent = isMayor ? "村長（狼人）" : "狼人";
+          $("revealTeamBadge").textContent = "狼人陣營";
+          $("revealTeamBadge").className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300";
+          $("revealDesc").textContent = "引導大家估唔中，或者事後捉出邊個係先知！";
+          $("revealExtra").textContent = `真言係：${word}`;
+        } else if (wwRole === "seer") {
+          $("revealEmoji").textContent = "🔮";
+          $("revealTitle").textContent = isMayor ? "村長（先知）" : "先知";
+          $("revealTeamBadge").textContent = "村莊陣營";
+          $("revealTeamBadge").className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300";
+          $("revealDesc").textContent = "秘密幫大家問啱方向，但千祈唔好太明顯俾狼人認出！";
+          $("revealExtra").textContent = `真言係：${word}`;
+        } else {
+          $("revealEmoji").textContent = isMayor ? "🎩" : "🧑‍🌾";
+          $("revealTitle").textContent = isMayor ? "村長（村民）" : "村民";
+          $("revealTeamBadge").textContent = "村莊陣營";
+          $("revealTeamBadge").className = "inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300";
+          $("revealDesc").textContent = isMayor ? "睇住真言用反饋按鈕答大家問題。" : "靠問是／否問題喺限時內估中真言！";
+          $("revealExtra").textContent = isMayor ? `真言係：${word}` : "";
+        }
+      }
+    }
+
+    // Hold gesture binding
+    const holdCard = $("holdCard");
+    const showSecret = () => { $("revealHiddenState").classList.add("hidden"); $("revealShownState").classList.remove("hidden"); };
+    const hideSecret = () => { $("revealHiddenState").classList.remove("hidden"); $("revealShownState").classList.add("hidden"); };
+    ["pointerdown"].forEach(ev => holdCard.addEventListener(ev, showSecret));
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => holdCard.addEventListener(ev, hideSecret));
+
+    // ---------- NIGHT PANEL (ONE NIGHT) ----------
+    function renderNightPanel(data, isHost) {
+      $("hostNightControls").classList.toggle("hidden", !isHost);
+      const roleId = data.initialRoles?.[myId] || "villager";
+      const submitted = Boolean(data.nightSubmittedByActor?.[myId]);
+      const body = $("nightActionBody");
+      const players = data.players || {};
+      const others = Object.keys(players).filter(id => id !== myId);
+
+      if (submitted) {
+        $("nightStatusBadge").textContent = "已提交 ✅";
+        body.innerHTML = `<div class="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs">你嘅夜晚行動已記錄，等待房主結算進入白天。</div>`;
         return;
       }
 
-      const isHost = roomState.meta?.hostId === session.myId;
-      const gameType = roomState.meta?.gameType || "one_night";
-      const phase = roomState.meta?.phase || "LOBBY";
-      const players = roomState.players || {};
-      const me = players[session.myId] || { name: session.name, originalRole: "villager", nightDone: false, voteTarget: null };
-
-      let html = `
-        <div class="card">
-          <div class="row" style="justify-content:space-between">
-            <strong>房號 ${session.roomCode}（${Object.keys(players).length} 人）</strong>
-            <button style="padding:5px 10px;font-size:12px" data-action="leave-room">離開</button>
+      $("nightStatusBadge").textContent = "待行動";
+      if (roleId === "werewolf" || roleId === "alphaWolf" || roleId === "minion") {
+        const fellowWolves = others.filter(id => ["werewolf","alphaWolf"].includes(data.initialRoles?.[id]));
+        const info = fellowWolves.length
+          ? `你嘅狼同伴：<b>${fellowWolves.map(id => escapeHtml(players[id].name)).join("、")}</b>`
+          : (roleId === "minion" ? "場上目前冇狼人喺玩家手中。" : "你係孤狼，可按確認完成夜晚。");
+        body.innerHTML = `<p class="text-xs text-zinc-300">${info}</p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-indigo-500 text-white font-bold text-xs active:scale-95">確認已睇到資訊</button>`;
+        $("btnSubmitNight").onclick = () => submitNightAction({ type: roleId });
+      } else if (roleId === "mason") {
+        const otherMasons = others.filter(id => data.initialRoles?.[id] === "mason");
+        const info = otherMasons.length ? `另一位守夜人：<b>${otherMasons.map(id => escapeHtml(players[id].name)).join("、")}</b>` : "另一張守夜人喺中央牌堆。";
+        body.innerHTML = `<p class="text-xs text-zinc-300">${info}</p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-indigo-500 text-white font-bold text-xs active:scale-95">確認</button>`;
+        $("btnSubmitNight").onclick = () => submitNightAction({ type: "mason" });
+      } else if (roleId === "seer" || roleId === "robber" || roleId === "doppelganger") {
+        body.innerHTML = `
+          <p class="text-xs text-zinc-300">揀 1 位玩家：</p>
+          <div class="grid grid-cols-2 gap-2">${others.map(id => `<button data-tid="${id}" class="nt-btn py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs font-bold active:scale-95">${escapeHtml(players[id].name)}</button>`).join("")}</div>
+        `;
+        document.querySelectorAll(".nt-btn").forEach(b => {
+          b.onclick = () => submitNightAction({ type: roleId, targetId: b.dataset.tid });
+        });
+      } else if (roleId === "troublemaker") {
+        body.innerHTML = `
+          <p class="text-xs text-zinc-300">揀 2 位玩家交換身分：</p>
+          <div class="grid grid-cols-2 gap-2">${others.map(id => `<button data-tid="${id}" class="tm-btn py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs font-bold active:scale-95">${escapeHtml(players[id].name)}</button>`).join("")}</div>
+          <button id="btnSubmitTM" class="w-full py-2.5 rounded-2xl bg-indigo-500 text-white font-bold text-xs disabled:opacity-40" disabled>確認交換</button>
+        `;
+        const chosen = [];
+        document.querySelectorAll(".tm-btn").forEach(b => {
+          b.onclick = () => {
+            const id = b.dataset.tid;
+            const idx = chosen.indexOf(id);
+            if (idx >= 0) { chosen.splice(idx, 1); b.classList.remove("bg-indigo-500/30", "border-indigo-400"); }
+            else if (chosen.length < 2) { chosen.push(id); b.classList.add("bg-indigo-500/30", "border-indigo-400"); }
+            $("btnSubmitTM").disabled = chosen.length !== 2;
+          };
+        });
+        $("btnSubmitTM").onclick = () => submitNightAction({ type: "troublemaker", targets: chosen });
+      } else if (roleId === "drunk") {
+        body.innerHTML = `
+          <p class="text-xs text-zinc-300">揀 1 張中央牌交換（唔睇新牌）：</p>
+          <div class="grid grid-cols-3 gap-2">
+            ${[0,1,2].map(i => `<button data-ci="${i}" class="dr-btn py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs font-bold">中央 ${i+1}</button>`).join("")}
           </div>
-          ${phase === "LOBBY" && isHost ? `
-            <div class="tab-bar">
-              <button class="tab-btn ${gameType === "one_night" ? "active" : ""}" data-action="set-game" data-game="one_night">一夜狼人</button>
-              <button class="tab-btn ${gameType === "werewords" ? "active" : ""}" data-action="set-game" data-game="werewords">狼人真言</button>
-            </div>
-          ` : ""}
-        </div>
-      `;
-
-      if (phase === "LOBBY") {
-        html += `<div class="card"><div class="qr-wrap" id="qr-box"></div><div class="row"><button style="flex:1" data-action="copy-link">複製入房 Link（含密碼）</button>${!isLive ? `<button data-action="add-mock">+ 加模擬朋友</button>` : ""}</div>${Object.keys(players).length > 10 ? `<div class="log-item">提示：超過 10 人建議分 A / B 兩檯玩。</div>` : ""}</div>`;
-        if (gameType === "one_night") {
-          const chips = Object.entries(ONE_NIGHT_ROLES).map(([k, cfg]) => {
-            const cnt = (roomState.selectedRoles || []).filter((r) => r === k).length;
-            return `<div class="role-chip ${cnt ? "selected" : ""}"><span>${cfg.name} ×${cnt}</span><div class="row"><button style="padding:3px 8px" data-action="role-dec" data-role="${k}">-</button><button style="padding:3px 8px" data-action="role-inc" data-role="${k}">+</button></div></div>`;
-          }).join("");
-          html += `<div class="card"><strong>一夜狼人牌組</strong><div class="grid-3"><button data-action="preset" data-preset="starter">新手</button><button data-action="preset" data-preset="classic">經典</button><button data-action="preset" data-preset="chaos">爆笑</button></div><div class="grid-2">${chips}</div>${isHost ? `<button class="primary-btn" data-action="start-one-night">發牌並開始夜晚</button>` : `<p class="muted">等待房主發牌…</p>`}</div>`;
-        } else {
-          const ww = roomState.werewords || {};
-          const deckOpts = Object.entries(WEREWORDS_DECK).map(([k, d]) => `<option value="${k}" ${ww.deckKey === k ? "selected" : ""}>${d.label}</option>`).join("");
-          html += `<div class="card"><strong>狼人真言設定</strong><select id="sel-ww-deck" data-action="ww-deck">${deckOpts}</select>${isHost ? `<button class="primary-btn" data-action="start-werewords">抽詞並開始狼人真言</button>` : `<p class="muted">等待房主抽詞…</p>`}</div>`;
-        }
-        root.innerHTML = html;
-        const qrBox = document.getElementById("qr-box");
-        if (qrBox) { qrBox.innerHTML = ""; new QRCode(qrBox, { text: getRoomUrl(session.roomCode), width: 136, height: 136 }); }
-        return;
+        `;
+        document.querySelectorAll(".dr-btn").forEach(b => {
+          b.onclick = () => submitNightAction({ type: "drunk", centerIdx: Number(b.dataset.ci) });
+        });
+      } else {
+        body.innerHTML = `<p class="text-xs text-zinc-300">你嘅角色夜晚無需額外操作，可以直接按確認。</p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-white/10 text-white font-bold text-xs active:scale-95">確認準備就緒</button>`;
+        $("btnSubmitNight").onclick = () => submitNightAction({ type: roleId });
       }
-
-      if (gameType === "werewords" && ["WW_PLAY", "WW_GUESS_WOLF", "WW_GUESS_SEER", "WW_END"].includes(phase)) {
-        const ww = roomState.werewords;
-        const isMayor = ww.mayorId === session.myId;
-        const isWolf = (ww.wolfIds || []).includes(session.myId);
-        const isSeer = ww.seerId === session.myId;
-        const canSeeWord = isMayor || isWolf || isSeer;
-        const lastMeta = TOKEN_META[ww.lastToken];
-        html += `<div class="card"><div class="row" style="justify-content:space-between"><span class="badge done">${WEREWORDS_DECK[ww.deckKey]?.label || "詞庫"}</span><span class="pill">村長：${players[ww.mayorId]?.name || "-"}</span></div><div class="hold-card ${isRevealingCard ? "revealed" : ""}" id="hold-card">${isRevealingCard ? (canSeeWord ? `<div style="font-size:24px;font-weight:800">${ww.secretWord}</div><div class="muted">${isMayor ? "你是村長" : isWolf ? "你是狼人" : "你是先知"}</div>` : `<div style="font-size:20px;font-weight:700">村民</div><div class="muted">向村長問是非題搵出詞彙</div>`) : `<strong>長按睇詞彙／身分</strong><span class="muted">放手即收</span>`}</div><div class="signal-banner" style="color:${lastMeta?.color || "var(--muted)"}">${lastMeta ? lastMeta.label : "等待村長第一個標記…"}</div></div>`;
-        if (isMayor && phase === "WW_PLAY") html += `<div class="card"><strong>村長快速反饋</strong><div class="grid-2">${Object.entries(TOKEN_META).map(([k, m]) => `<button data-action="ww-token" data-token="${k}">${m.label}</button>`).join("")}</div><div class="grid-2"><button class="success-btn" data-action="ww-guessed">估中咗！轉投狼人</button><button data-action="ww-timeout">時間到／估唔中</button></div></div>`;
-        if (phase === "WW_GUESS_WOLF" || phase === "WW_GUESS_SEER") html += `<div class="card"><strong>${phase === "WW_GUESS_WOLF" ? "公投邊個係狼人" : "狼人投票搵出先知"}</strong><div class="grid-2">${Object.entries(players).filter(([id]) => id !== session.myId).map(([id, p]) => `<button class="choice-btn ${me.voteTarget === id ? "active" : ""}" data-action="vote-select" data-target-id="${id}">${p.name}</button>`).join("")}</div><button class="primary-btn" id="btn-submit-vote" data-action="vote-confirm" ${me.voteTarget ? "disabled" : ""}>${me.voteTarget ? "已鎖定投票" : "確認投票"}</button>${isHost ? `<button data-action="ww-finish-round">結算本局</button>` : ""}</div>`;
-        if (phase === "WW_END") html += `<div class="card"><h2 style="margin:0">${ww.winner || "本局結束"}</h2><p>秘密詞彙：<strong>${ww.secretWord}</strong></p><p class="muted">狼人：${(ww.wolfIds || []).map((id) => players[id]?.name).join("、") || "-"} ｜ 先知：${players[ww.seerId]?.name || "-"}</p>${isHost ? `<button class="primary-btn" data-action="back-lobby">再來一局</button>` : ""}</div>`;
-        root.innerHTML = html;
-        bindHoldCard();
-        return;
-      }
-
-      const activeRole = me.copiedRole || me.originalRole;
-      const holdCard = `<div class="hold-card ${isRevealingCard ? "revealed" : ""}" id="hold-card">${isRevealingCard ? `<div style="font-size:24px;font-weight:800">${ONE_NIGHT_ROLES[me.originalRole]?.name}</div><div class="muted">${ONE_NIGHT_ROLES[me.originalRole]?.summary || ""}</div>${me.copiedRole ? `<span class="badge done" style="margin-top:6px">已複製：${ONE_NIGHT_ROLES[me.copiedRole]?.name}</span>` : ""}` : `<strong>長按睇身分</strong><span class="muted">防隔離偷窺</span>`}</div>`;
-      if (phase === "NIGHT") {
-        html += `<div class="card">${holdCard}</div>${buildNightActionUI(session.myId, activeRole, players, roomState.centerCards || [], !!me.nightDone)}${isHost ? `<button class="primary-btn" data-action="finish-night">結算換牌並進入白天</button>` : ""}`;
-      } else if (phase === "DAY") {
-        const sec = Math.max(0, Math.ceil(((roomState.meta?.phaseEndTime || 0) - Date.now()) / 1000));
-        html += `<div class="card"><div class="row" style="justify-content:space-between"><strong>白天討論</strong><span class="timer ${sec <= 30 ? "danger" : ""}" id="timer-val">${sec}s</span></div>${holdCard}${isHost ? `<button class="primary-btn" data-action="start-vote">開始暗票</button>` : ""}</div>`;
-      } else if (phase === "VOTE") {
-        html += `<div class="card"><strong>暗票處決</strong><div class="grid-2">${Object.entries(players).filter(([id]) => id !== session.myId).map(([id, p]) => `<button class="choice-btn ${me.voteTarget === id ? "active" : ""}" data-action="vote-select" data-target-id="${id}">${p.name}</button>`).join("")}</div><button class="primary-btn" id="btn-submit-vote" data-action="vote-confirm" ${me.voteTarget ? "disabled" : ""}>${me.voteTarget ? "已鎖定選票" : "確認投票"}</button>${isHost ? `<button data-action="reveal-one-night">揭曉真相</button>` : ""}</div>`;
-      } else if (phase === "REVEAL") {
-        const res = roomState.result || { tally: {}, reason: "" };
-        const base = roomState.resolvedPlayers || players;
-        html += `<div class="card"><h2 style="margin:0">${res.reason}</h2>${(roomState.logs || []).map((l) => `<div class="log-item">${l.text}</div>`).join("") || `<div class="log-item">冇換牌紀錄</div>`}${Object.entries(base).map(([id, p]) => `<div class="player-row"><span>${p.name}（${res.tally?.[id] || 0}票）</span><span>${ONE_NIGHT_ROLES[p.originalRole]?.name} → <strong>${ONE_NIGHT_ROLES[p.currentRole]?.name}</strong></span></div>`).join("")}${isHost ? `<button class="primary-btn" data-action="back-lobby">再來一局</button>` : ""}</div>`;
-      }
-      root.innerHTML = html;
-      bindHoldCard();
     }
 
-    function bindHoldCard() {
-      const el = document.getElementById("hold-card");
-      if (!el) return;
-      const show = (e) => { e.preventDefault(); isRevealingCard = true; render(); };
-      const hide = () => { if (!isRevealingCard) return; isRevealingCard = false; render(); };
-      el.addEventListener("pointerdown", show);
-      window.addEventListener("pointerup", hide, { once: true });
-      el.addEventListener("pointerleave", hide);
+    async function submitNightAction(action) {
+      await roomPatch(currentRoom, {
+        [`nightActions/${myId}`]: action,
+        [`nightSubmittedByActor/${myId}`]: true
+      });
+      showToast("夜晚行動已提交");
     }
 
-    document.addEventListener("click", async (e) => {
-      const el = e.target.closest("[data-action]");
-      if (!el) return;
-      const action = el.dataset.action;
+    // ---------- DAY PANEL ----------
+    function renderDayPanel(data, isHost, mode) {
+      $("hostDayControls").classList.toggle("hidden", !isHost);
+      const wwArea = $("wwFeedbackArea");
+      wwArea.classList.toggle("hidden", mode !== "werewords");
+      if (mode === "werewords") {
+        $("wwMayorControls").classList.toggle("hidden", myId !== data.wwMayorId);
+        const toks = Array.isArray(data.wwTokens) ? data.wwTokens : [];
+        $("wwTokensLog").innerHTML = toks.slice(-12).map(t => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold">${escapeHtml(t)}</span>`).join("");
+      }
 
-      if (action === "save-fb-cfg") {
-        try {
-          const cfg = JSON.parse(document.getElementById("inp-fb-cfg").value.trim());
-          localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-          connectFirebase(cfg);
-          alert("已儲存 Firebase 設定");
-        } catch { alert("JSON 格式唔啱"); }
-      } else if (action === "enter-room") {
-        const isHost = el.dataset.host === "1";
-        const name = (document.getElementById("inp-name")?.value || "Dave").trim() || "Dave";
-        const roomCode = ((document.getElementById("inp-room")?.value || "8842").trim() || "8842").replace(/\D/g, "").slice(0, 4);
-        const enteredPass = (document.getElementById("inp-pass")?.value || "").trim();
+      clearInterval(timerInterval);
+      const endAt = data.dayEndsAt || Date.now();
+      const tick = () => {
+        const left = Math.max(0, Math.floor((endAt - Date.now()) / 1000));
+        const m = String(Math.floor(left / 60)).padStart(2, "0");
+        const s = String(left % 60).padStart(2, "0");
+        $("countdownText").textContent = `${m}:${s}`;
+      };
+      tick();
+      timerInterval = setInterval(tick, 500);
+    }
 
-        if (!/^\d{4}$/.test(roomCode)) { alert("房號必須為 4 位數字"); return; }
-        if (!enteredPass) { alert("請輸入房間密碼"); return; }
+    // ---------- VOTE PANEL ----------
+    function renderVotePanel(data, isHost, mode, phase) {
+      const players = data.players || {};
+      const ids = Object.keys(players);
+      const votes = data.votes || {};
+      const votedCount = Object.keys(votes).length;
+      const myVote = votes[myId];
 
-        connectFirebase(getSavedFirebaseConfig());
+      $("voteTitle").textContent = phase === "WW_GUESS_SEER" ? "🔮 狼人反殺：估先知" : "🗳️ 暗票投票";
+      $("voteCountBadge").textContent = `${votedCount} / ${ids.length} 已投`;
+      $("hostVoteControls").classList.toggle("hidden", !isHost);
 
-        if (isLive && db) {
-          const roomRef = ref(db, `rooms/${roomCode}`);
-          const snap = await get(roomRef);
-          if (isHost) {
-            if (snap.exists() && snap.val()?.meta?.pass && snap.val().meta.pass !== enteredPass) {
-              alert("呢間房已存在且密碼唔啱，請改房號或用正確密碼。");
-              return;
-            }
-            session.name = name; session.roomCode = roomCode; session.pass = enteredPass;
-            saveSession();
-            roomState = createDefaultRoom(session.myId, session.name, enteredPass);
-            roomState.meta.hostId = session.myId;
-            await set(roomRef, roomState);
-          } else {
-            if (!snap.exists()) { alert("搵唔到呢間房，請確認房號或先開新房。"); return; }
-            const existingPass = snap.val()?.meta?.pass || "";
-            if (existingPass && existingPass !== enteredPass) { alert("密碼唔啱"); return; }
-            session.name = name; session.roomCode = roomCode; session.pass = existingPass || enteredPass;
-            saveSession();
-            await set(ref(db, `rooms/${roomCode}/players/${session.myId}`), {
-              name: session.name, isHost: false, originalRole: "villager", currentRole: "villager", copiedRole: null, nightDone: false, voteTarget: null
-            });
-          }
-          subscribeRoom(session.roomCode);
-        } else {
-          session.name = name; session.roomCode = roomCode; session.pass = enteredPass;
-          saveSession();
-          roomState = createDefaultRoom(session.myId, session.name, enteredPass);
-          roomState.meta.hostId = isHost ? session.myId : "host_demo";
-        }
-        render();
-      } else if (action === "leave-room") {
-        clearLocalRoomSession();
-      } else if (action === "copy-link") {
-        navigator.clipboard?.writeText(getRoomUrl(session.roomCode));
-        el.textContent = "已複製！";
-      } else if (action === "add-mock") {
-        const idx = Object.keys(roomState.players).length + 1;
-        roomState.players[`p_mock_${idx}`] = { name: `朋友 ${idx}`, isHost: false, originalRole: "villager", currentRole: "villager", copiedRole: null, nightDone: false, voteTarget: null };
-        render();
-      } else if (action === "set-game") await patchRoom("meta/gameType", el.dataset.game);
-      else if (action === "preset") await patchRoom("selectedRoles", [...PRESETS[el.dataset.preset]]);
-      else if (action === "role-inc" || action === "role-dec") {
-        const list = [...(roomState.selectedRoles || [])];
-        if (action === "role-inc") list.push(el.dataset.role);
-        else { const i = list.indexOf(el.dataset.role); if (i !== -1) list.splice(i, 1); }
-        await patchRoom("selectedRoles", list);
-      } else if (action === "start-one-night") {
-        const ids = Object.keys(roomState.players);
-        const pool = [...(roomState.selectedRoles || [])];
-        while (pool.length < ids.length + 3) pool.push("villager");
-        for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-        const players = { ...roomState.players };
-        ids.forEach((id, idx) => { players[id] = { ...players[id], originalRole: pool[idx], currentRole: pool[idx], copiedRole: null, nightDone: false, voteTarget: null }; });
-        nightDraft = { selectedPlayers: [], selectedCenters: [], isSubmitting: false };
-        voteInFlight = false; pendingVoteTarget = null;
-        await updateRoomRoot({ players, centerCards: pool.slice(ids.length, ids.length + 3), nightActions: [], nightSubmittedByActor: {}, resolvedPlayers: null, logs: [], result: null, "meta/phase": "NIGHT" });
-      } else if (action === "night-pick-player" || action === "night-pick-center") {
-        if (action === "night-pick-player") {
-          const id = el.dataset.playerId, mode = el.dataset.mode;
-          nightDraft.selectedCenters = [];
-          nightDraft.selectedPlayers = mode === "single" ? [id] : (nightDraft.selectedPlayers.includes(id) ? nightDraft.selectedPlayers.filter((x) => x !== id) : [...nightDraft.selectedPlayers, id].slice(-2));
-        } else {
-          const idx = Number(el.dataset.centerIndex), max = Number(el.dataset.max || 1);
-          nightDraft.selectedPlayers = [];
-          nightDraft.selectedCenters = max === 1 ? [idx] : (nightDraft.selectedCenters.includes(idx) ? nightDraft.selectedCenters.filter((x) => x !== idx) : [...nightDraft.selectedCenters, idx].slice(-max));
-        }
-        document.querySelectorAll('[data-action="night-pick-player"]').forEach((b) => b.classList.toggle("active", nightDraft.selectedPlayers.includes(b.dataset.playerId)));
-        document.querySelectorAll('[data-action="night-pick-center"]').forEach((b) => b.classList.toggle("active", nightDraft.selectedCenters.includes(Number(b.dataset.centerIndex))));
-        const btn = document.getElementById("btn-confirm-night");
-        const rk = btn?.dataset.role;
-        if (btn && rk) btn.disabled = !((rk === "seer" && (nightDraft.selectedPlayers.length === 1 || nightDraft.selectedCenters.length === 2)) || (rk === "troublemaker" && nightDraft.selectedPlayers.length === 2) || (["robber", "doppelganger"].includes(rk) && nightDraft.selectedPlayers.length === 1) || (["drunk", "alpha_wolf", "werewolf"].includes(rk) && nightDraft.selectedCenters.length === 1));
-      } else if (action === "night-confirm") {
-        if (nightDraft.isSubmitting || roomState.nightSubmittedByActor?.[session.myId]) return;
-        nightDraft.isSubmitting = true;
-        const rk = el.dataset.role;
-        const payload = { actorId: session.myId, roleKey: rk };
-        if (rk === "seer") {
-          if (nightDraft.selectedPlayers.length === 1) { payload.mode = "player"; payload.targetPlayerId = nightDraft.selectedPlayers[0]; }
-          else { payload.mode = "center"; payload.centerIndices = [...nightDraft.selectedCenters]; }
-        } else if (rk === "troublemaker") [payload.targetA, payload.targetB] = nightDraft.selectedPlayers;
-        else if (["robber", "doppelganger"].includes(rk)) payload.targetPlayerId = nightDraft.selectedPlayers[0];
-        else if (["drunk", "alpha_wolf"].includes(rk)) payload.centerIndex = nightDraft.selectedCenters[0];
-        await updateRoomRoot({ nightActions: [...(roomState.nightActions || []), payload], [`nightSubmittedByActor/${session.myId}`]: true, [`players/${session.myId}/nightDone`]: true });
-        nightDraft.isSubmitting = false;
-      } else if (action === "finish-night") {
-        const res = resolveOneNightActions(roomState.players, roomState.centerCards || [], roomState.nightActions || []);
-        await updateRoomRoot({ resolvedPlayers: res.players, logs: res.logs, "meta/phaseEndTime": Date.now() + (roomState.meta?.daySeconds || 180) * 1000, "meta/phase": "DAY" });
-      } else if (action === "start-vote") await patchRoom("meta/phase", "VOTE");
-      else if (action === "vote-select") {
-        pendingVoteTarget = el.dataset.targetId;
-        document.querySelectorAll('[data-action="vote-select"]').forEach((b) => b.classList.toggle("active", b.dataset.targetId === pendingVoteTarget));
-        const btn = document.getElementById("btn-submit-vote");
-        if (btn) btn.disabled = !pendingVoteTarget;
-      } else if (action === "vote-confirm") {
-        if (!pendingVoteTarget || voteInFlight || roomState.players[session.myId]?.voteTarget) return;
-        voteInFlight = true;
-        if (isLive && db) await runTransaction(ref(db, `rooms/${session.roomCode}/players/${session.myId}/voteTarget`), (cur) => cur ? undefined : pendingVoteTarget);
-        else { roomState.players[session.myId].voteTarget = pendingVoteTarget; render(); }
-        voteInFlight = false;
-      } else if (action === "reveal-one-night") {
-        const result = evaluateOneNightVotes(roomState.resolvedPlayers || roomState.players);
-        await updateRoomRoot({ result, "meta/phase": "REVEAL" });
-      } else if (action === "ww-deck") await patchRoom("werewords/deckKey", el.value);
-      else if (action === "start-werewords") {
-        const ids = Object.keys(roomState.players);
-        const shuffled = [...ids].sort(() => Math.random() - 0.5);
-        const mayorId = shuffled[0];
-        const wolfIds = shuffled.slice(1, ids.length >= 7 ? 3 : 2);
-        const seerId = shuffled[wolfIds.length + 1] || mayorId;
-        const deckKey = roomState.werewords?.deckKey || "hk_local";
-        const words = WEREWORDS_DECK[deckKey]?.words || WEREWORDS_DECK.hk_local.words;
-        const secretWord = words[Math.floor(Math.random() * words.length)];
-        const players = { ...roomState.players };
-        ids.forEach((id) => { players[id] = { ...players[id], voteTarget: null }; });
-        await updateRoomRoot({ players, werewords: { deckKey, secretWord, mayorId, wolfIds, seerId, lastToken: null, guessedCorrectly: false, winner: null }, "meta/phase": "WW_PLAY" });
-      } else if (action === "ww-token") await patchRoom("werewords/lastToken", el.dataset.token);
-      else if (action === "ww-guessed") {
-        const players = { ...roomState.players };
-        Object.keys(players).forEach((id) => { players[id] = { ...players[id], voteTarget: null }; });
-        await updateRoomRoot({ players, "werewords/guessedCorrectly": true, "meta/phase": "WW_GUESS_SEER" });
-      } else if (action === "ww-timeout") {
-        const players = { ...roomState.players };
-        Object.keys(players).forEach((id) => { players[id] = { ...players[id], voteTarget: null }; });
-        await updateRoomRoot({ players, "werewords/guessedCorrectly": false, "meta/phase": "WW_GUESS_WOLF" });
-      } else if (action === "ww-finish-round") {
-        const ww = roomState.werewords;
-        const votes = Object.values(roomState.players).map((p) => p.voteTarget).filter(Boolean);
-        const counts = {};
-        votes.forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
-        const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
-        let winner = "";
-        if (ww.guessedCorrectly) winner = ww.seerId === top ? "狼人反勝！（搵中先知）" : "好人陣營獲勝！";
-        else winner = (ww.wolfIds || []).includes(top) ? "好人陣營獲勝！（投中狼人）" : "狼人陣營獲勝！";
-        await updateRoomRoot({ "werewords/winner": winner, "meta/phase": "WW_END" });
-      } else if (action === "back-lobby") {
-        await updateRoomRoot({
-          "meta/phase": "LOBBY",
-          nightActions: [],
-          nightSubmittedByActor: {},
+      $("voteButtonsGrid").innerHTML = ids.filter(id => id !== myId).map(id => {
+        const picked = myVote === id;
+        return `<button data-vid="${id}" ${myVote ? "disabled" : ""} class="vote-btn py-3 rounded-2xl border text-xs font-bold active:scale-95 ${picked ? "bg-rose-500/30 border-rose-400 text-rose-200" : "bg-white/5 border-white/15 text-white"} ${myVote && !picked ? "opacity-40" : ""}">${escapeHtml(players[id].name)}</button>`;
+      }).join("");
+
+      document.querySelectorAll(".vote-btn").forEach(b => {
+        b.onclick = async () => {
+          const ok = await atomicVote(currentRoom, myId, b.dataset.vid);
+          if (ok) showToast("已鎖定投票 ✅");
+          else showToast("你已經投咗票");
+        };
+      });
+    }
+
+    // ---------- RESULT PANEL ----------
+    function renderResultPanel(data, isHost) {
+      const res = data.result || {};
+      $("resultEmoji").textContent = res.emoji || "🏆";
+      $("resultWinner").textContent = res.winner || "結算完成";
+      $("resultSummary").textContent = res.summary || "";
+      const rows = Array.isArray(res.rows) ? res.rows : [];
+      $("resultDetails").innerHTML = rows.map(r => `<div class="flex justify-between gap-2"><span class="text-zinc-300 font-semibold">${escapeHtml(r.name)}</span><span class="text-zinc-100">${escapeHtml(r.role)}</span></div>`).join("");
+      $("btnBackToLobby").classList.toggle("hidden", !isHost);
+    }
+
+    // ---------- GAME FLOW ACTIONS (HOST) ----------
+    $("btnStartGame").onclick = async () => {
+      if (!roomData || roomData.meta?.hostId !== myId) return;
+      const mode = roomData.meta?.gameMode || "onenight";
+      const ids = Object.keys(roomData.players || {});
+
+      if (mode === "onenight") {
+        const deck = roomData.config?.deck || {};
+        const v = validateDeck(deck, ids.length);
+        if (!v.ok) { showToast("牌組有衝突，禁止開場"); return; }
+
+        const pool = [];
+        ROLE_ORDER.forEach(k => { for (let i = 0; i < (deck[k] || 0); i++) pool.push(k); });
+        shuffle(pool);
+
+        const initialRoles = {};
+        ids.forEach((id, idx) => { initialRoles[id] = pool[idx]; });
+        const centerRoles = pool.slice(ids.length, ids.length + 3);
+
+        await roomPatch(currentRoom, {
+          phase: "NIGHT",
+          initialRoles,
+          centerRoles,
+          nightActions: null,
+          nightSubmittedByActor: null,
           resolvedPlayers: null,
-          logs: [],
+          votes: null,
           result: null
         });
+        await appendLog("一夜終極狼人開始！請長按睇身分並完成夜晚行動。");
+      } else {
+        const cat = roomData.config?.wwCategory || "香港地道";
+        const list = WW_WORDS[cat] || WW_WORDS["香港地道"];
+        const word = list[Math.floor(Math.random() * list.length)];
+        const shuffledIds = shuffle(ids.slice());
+        const wwRoles = {};
+        shuffledIds.forEach((id, i) => {
+          if (i === 0) wwRoles[id] = "werewolf";
+          else if (i === 1) wwRoles[id] = "seer";
+          else wwRoles[id] = "villager";
+        });
+        const mayorId = shuffledIds[Math.floor(Math.random() * shuffledIds.length)];
+        const dur = Number($("wwTimerInput").value || 240);
+
+        await roomPatch(currentRoom, {
+          phase: "DAY",
+          wwSecretWord: word,
+          wwRoles,
+          wwMayorId: mayorId,
+          wwTokens: [],
+          dayEndsAt: Date.now() + dur * 1000,
+          votes: null,
+          result: null
+        });
+        await appendLog(`狼人真言開始（詞庫：${cat}）`);
       }
+    };
+
+    $("btnAdvanceDay").onclick = async () => {
+      if (!roomData) return;
+      const resolved = { ...(roomData.initialRoles || {}) };
+      const center = [...(roomData.centerRoles || [])];
+      const actions = roomData.nightActions || {};
+
+      // Resolve in order: robber -> troublemaker -> drunk
+      Object.values(actions).forEach(a => {
+        if (a.type === "robber" && a.targetId && resolved[a.targetId]) {
+          const actor = Object.keys(actions).find(k => actions[k] === a);
+          if (actor) {
+            const tmp = resolved[actor];
+            resolved[actor] = resolved[a.targetId];
+            resolved[a.targetId] = tmp;
+          }
+        }
+      });
+      Object.values(actions).forEach(a => {
+        if (a.type === "troublemaker" && Array.isArray(a.targets) && a.targets.length === 2) {
+          const [t1, t2] = a.targets;
+          const tmp = resolved[t1];
+          resolved[t1] = resolved[t2];
+          resolved[t2] = tmp;
+        }
+      });
+      Object.entries(actions).forEach(([actor, a]) => {
+        if (a.type === "drunk" && typeof a.centerIdx === "number" && center[a.centerIdx]) {
+          const tmp = resolved[actor];
+          resolved[actor] = center[a.centerIdx];
+          center[a.centerIdx] = tmp;
+        }
+      });
+
+      const dur = Number($("dayTimerInput").value || 300);
+      await roomPatch(currentRoom, {
+        phase: "DAY",
+        resolvedPlayers: resolved,
+        centerRoles: center,
+        dayEndsAt: Date.now() + dur * 1000
+      });
+      await appendLog("天亮了！進入白天討論。");
+    };
+
+    $("btnGoVote").onclick = async () => {
+      await roomPatch(currentRoom, { phase: "VOTE", votes: null });
+      await appendLog("停止討論，進入投票階段。");
+    };
+
+    $("btnWWWordGuessed").onclick = async () => {
+      await roomPatch(currentRoom, { phase: "WW_GUESS_SEER", votes: null });
+      await appendLog("真言已被估中！進入狼人搵先知階段。");
+    };
+
+    $("btnResolveVote").onclick = async () => {
+      if (!roomData) return;
+      const mode = roomData.meta?.gameMode || "onenight";
+      const players = roomData.players || {};
+      const votes = roomData.votes || {};
+      const tally = {};
+      Object.values(votes).forEach(t => { tally[t] = (tally[t] || 0) + 1; });
+
+      let maxV = 0;
+      Object.values(tally).forEach(c => { if (c > maxV) maxV = c; });
+      const eliminated = maxV > 0 ? Object.keys(tally).filter(k => tally[k] === maxV) : [];
+
+      if (mode === "onenight") {
+        const finalRoles = roomData.resolvedPlayers || roomData.initialRoles || {};
+        // Hunter chain kill
+        const allDead = new Set(eliminated);
+        eliminated.forEach(id => {
+          if (finalRoles[id] === "hunter" && votes[id]) allDead.add(votes[id]);
+        });
+        const deadArr = Array.from(allDead);
+        const tannerDead = deadArr.some(id => finalRoles[id] === "tanner");
+        const wolfDead = deadArr.some(id => ["werewolf", "alphaWolf"].includes(finalRoles[id]));
+        const winner = tannerDead ? "皮匠獨立獲勝！🤡" : (wolfDead ? "村莊陣營獲勝！🎉" : "狼人陣營獲勝！🐺");
+        const rows = Object.keys(players).map(id => {
+          const r = ROLES[finalRoles[id]] || ROLES.villager;
+          return { name: players[id].name + (allDead.has(id) ? " (出局)" : ""), role: `${r.emoji} ${r.name}` };
+        });
+
+        await roomPatch(currentRoom, {
+          phase: "RESULT",
+          result: { emoji: tannerDead ? "🤡" : (wolfDead ? "🎉" : "🐺"), winner, summary: deadArr.length ? `出局：${deadArr.map(id => players[id]?.name).join("、")}` : "無人出局", rows }
+        });
+      } else {
+        const wwRoles = roomData.wwRoles || {};
+        const seerId = Object.keys(wwRoles).find(k => wwRoles[k] === "seer");
+        const isGuessSeer = roomData.phase === "WW_GUESS_SEER";
+        const winner = isGuessSeer
+          ? (eliminated.includes(seerId) ? "狼人反殺成功獲勝！🐺" : "村莊陣營獲勝！🎉")
+          : (eliminated.some(id => wwRoles[id] === "werewolf") ? "村莊陣營捉到狼人獲勝！🎉" : "狼人陣營獲勝！🐺");
+        const rows = Object.keys(players).map(id => ({
+          name: players[id].name,
+          role: wwRoles[id] === "werewolf" ? "🐺 狼人" : (wwRoles[id] === "seer" ? "🔮 先知" : "🧑‍🌾 村民")
+        }));
+        await roomPatch(currentRoom, {
+          phase: "RESULT",
+          result: { emoji: "🏆", winner, summary: `真言係「${roomData.wwSecretWord || "—"}」`, rows }
+        });
+      }
+    };
+
+    // Lobby Cleanup on return
+    $("btnBackToLobby").onclick = async () => {
+      await roomPatch(currentRoom, {
+        phase: "LOBBY",
+        nightActions: null,
+        nightSubmittedByActor: null,
+        resolvedPlayers: null,
+        votes: null,
+        logs: [{ ts: Date.now(), text: "已返回大廳，上一局資料已清空。" }],
+        result: null,
+        initialRoles: null,
+        centerRoles: null,
+        wwTokens: null
+      });
+    };
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // ---------- EVENT BINDINGS ----------
+    $("btnCreateRoom").onclick = () => joinOrCreateRoom(true);
+    $("btnJoinRoom").onclick = () => joinOrCreateRoom(false);
+    $("btnLeaveRoom").onclick = leaveRoom;
+    $("btnCopyLink").onclick = () => copyText(buildShareUrl());
+    $("btnShowQR").onclick = () => {
+      const url = buildShareUrl();
+      $("qrUrlPreview").textContent = url;
+      $("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
+      $("qrModal").classList.remove("hidden");
+      $("qrModal").classList.add("flex");
+    };
+    $("qrCloseBtn").onclick = () => { $("qrModal").classList.add("hidden"); $("qrModal").classList.remove("flex"); };
+    $("qrCopyBtn").onclick = () => copyText(buildShareUrl());
+
+    $("btnUpdatePass").onclick = async () => {
+      if (!roomData || roomData.meta?.hostId !== myId) return;
+      const np = $("hostNewPass").value.trim();
+      currentPass = np;
+      await roomPatch(currentRoom, { "meta/pass": np });
+      showToast("房間密碼已更新");
+    };
+
+    $("reauthLeaveBtn").onclick = leaveRoom;
+    $("reauthSubmitBtn").onclick = async () => {
+      const p = $("reauthPassInput").value.trim();
+      if (roomData && (roomData.meta?.pass || "") === p) {
+        currentPass = p;
+        $("reauthModal").classList.add("hidden");
+        $("reauthModal").classList.remove("flex");
+        showToast("驗證成功 ✅");
+      } else {
+        showToast("密碼錯誤，請再試");
+      }
+    };
+
+    $("modeOneNightBtn").onclick = async () => {
+      if (roomData?.meta?.hostId === myId) await roomPatch(currentRoom, { "meta/gameMode": "onenight" });
+    };
+    $("modeWerewordsBtn").onclick = async () => {
+      if (roomData?.meta?.hostId === myId) await roomPatch(currentRoom, { "meta/gameMode": "werewords" });
+    };
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.onclick = async () => {
+        if (!roomData || roomData.meta?.hostId !== myId) return;
+        const p = btn.dataset.preset;
+        await roomPatch(currentRoom, { "config/deck": { ...PRESET_DECKS[p] } });
+        showToast(`已套用「${btn.textContent.trim()}」預設牌組`);
+      };
     });
 
-    setInterval(() => {
-      if (roomState.meta?.phase !== "DAY") return;
-      const el = document.getElementById("timer-val");
-      const sec = Math.max(0, Math.ceil(((roomState.meta?.phaseEndTime || 0) - Date.now()) / 1000));
-      if (el) { el.textContent = `${sec}s`; el.classList.toggle("danger", sec <= 30); }
-    }, 500);
+    $("btnAutoBalance").onclick = async () => {
+      if (!roomData || roomData.meta?.hostId !== myId) return;
+      const n = Object.keys(roomData.players || {}).length;
+      const clamped = Math.max(5, Math.min(15, n));
+      await roomPatch(currentRoom, { "config/deck": { ...SUGGESTED_DECKS[clamped] } });
+      showToast(`已按 ${clamped} 人局自動補齊`);
+    };
 
-    connectFirebase(getSavedFirebaseConfig());
-    if (session.roomCode && isLive) subscribeRoom(session.roomCode);
-    render();
+    document.querySelectorAll(".ww-tok-btn").forEach(btn => {
+      btn.onclick = async () => {
+        if (!roomData || myId !== roomData.wwMayorId) return;
+        const toks = Array.isArray(roomData.wwTokens) ? roomData.wwTokens.slice() : [];
+        toks.push(btn.dataset.wwtok);
+        await roomWrite(currentRoom, "wwTokens", toks);
+      };
+    });
+
+    // ---------- BOOT ----------
+    window.addEventListener("load", async () => {
+      await initFirebase();
+      if (myName) $("homeName").value = myName;
+      const params = new URLSearchParams(window.location.search);
+      const r = params.get("room");
+      const p = params.get("pass");
+      if (r) $("homeRoom").value = r.slice(0, 4);
+      if (p) $("homePass").value = p;
+    });
   </script>
 </body>
 </html>
