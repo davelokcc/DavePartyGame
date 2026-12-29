@@ -106,9 +106,17 @@
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, update, onValue, runTransaction, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    // =========================================================================
-    // 0. 角色清單、Presets 與《狼人真言》詞庫
-    // =========================================================================
+    const DEFAULT_FB_CFG = {
+      apiKey: "AIzaSyCLYG18EFTrrZTLuexSQUA5nutG3JG9vIc",
+      authDomain: "davepartygame.firebaseapp.com",
+      databaseURL: "https://davepartygame-default-rtdb.firebaseio.com",
+      projectId: "davepartygame",
+      storageBucket: "davepartygame.firebasestorage.app",
+      messagingSenderId: "189071249106",
+      appId: "1:189071249106:web:8665ede8f9fe18b030a70b",
+      measurementId: "G-QF6JY4QFYB"
+    };
+
     const ONE_NIGHT_ROLES = {
       werewolf:     { name: "狼人",         team: "werewolf", order: 1,   action: "view_wolves",               summary: "夜晚互相確認身分；獨狼可偷睇 1 張底牌。" },
       alpha_wolf:   { name: "狼王／化形狼", team: "werewolf", order: 1,   action: "swap_center_to_wolf",       summary: "可暗中將 1 張中央底牌換成狼人。" },
@@ -132,22 +140,10 @@
     };
 
     const WEREWORDS_DECK = {
-      hk_local: {
-        label: "香港地道",
-        words: ["茶餐廳凍檸茶", "港鐵尾班車", "西貢行山", "八達通拍卡", "雞蛋仔", "尖沙咀天星碼頭", "紅van 嗌落車", "打風掛八號波", "魚蛋燒賣", "大澳棚屋"]
-      },
-      daily: {
-        label: "日常嘢",
-        words: ["冷氣遙控器", "早起鬧鐘", "行李箱超重", "忘記帶鎖匙", "外賣漏餐", "吹風筒", "Wi-Fi 斷線", "排隊買飛", "雨遮反骨", "充電線"]
-      },
-      sports: {
-        label: "運動／排球",
-        words: ["垂直彈跳", "攔網觸網", "自由人救波", "跳發落點", "半馬撞牆", "深蹲組數", "肌肉拉傷", "比賽毛巾", "裁判哨子", "主場氣勢"]
-      },
-      pop: {
-        label: "動漫／音樂",
-        words: ["群青", "卡拉 OK 搶咪", "演唱會燈牌", "片尾彩蛋", "深夜拉麵", "扭蛋重複", "耳機降噪", "主角光環"]
-      }
+      hk_local: { label: "香港地道", words: ["茶餐廳凍檸茶", "港鐵尾班車", "西貢行山", "八達通拍卡", "雞蛋仔", "尖沙咀天星碼頭", "紅van 嗌落車", "打風掛八號波", "魚蛋燒賣", "大澳棚屋"] },
+      daily:    { label: "日常嘢",   words: ["冷氣遙控器", "早起鬧鐘", "行李箱超重", "忘記帶鎖匙", "外賣漏餐", "吹風筒", "Wi-Fi 斷線", "排隊買飛", "雨遮反骨", "充電線"] },
+      sports:   { label: "運動／排球", words: ["垂直彈跳", "攔網觸網", "自由人救波", "跳發落點", "半馬撞牆", "深蹲組數", "肌肉拉傷", "比賽毛巾", "裁判哨子", "主場氣勢"] },
+      pop:      { label: "動漫／音樂", words: ["群青", "卡拉 OK 搶咪", "演唱會燈牌", "片尾彩蛋", "深夜拉麵", "扭蛋重複", "耳機降噪", "主角光環"] }
     };
 
     const TOKEN_META = {
@@ -158,9 +154,6 @@
       way_off:  { label: "差太遠！❄️", color: "#38bdf8" }
     };
 
-    // =========================================================================
-    // 1. Session 與 Firebase 連線管理
-    // =========================================================================
     const CFG_KEY = "PartyHub_FirebaseCfg_v1";
     const SESSION_KEY = "PartyHub_Session_v1";
 
@@ -182,13 +175,7 @@
 
     function createDefaultRoom(hostId, hostName) {
       return {
-        meta: {
-          hostId,
-          gameType: "one_night", // "one_night" | "werewords"
-          phase: "LOBBY",      // LOBBY | NIGHT | DAY | VOTE | REVEAL | WW_PLAY | WW_GUESS_WOLF | WW_GUESS_SEER | WW_END
-          phaseEndTime: 0,
-          daySeconds: 180
-        },
+        meta: { hostId, gameType: "one_night", phase: "LOBBY", phaseEndTime: 0, daySeconds: 180 },
         selectedRoles: [...PRESETS.starter],
         centerCards: ["villager", "tanner", "villager"],
         nightActions: [],
@@ -199,34 +186,26 @@
         players: {
           [hostId]: { name: hostName, isHost: true, originalRole: "villager", currentRole: "villager", copiedRole: null, nightDone: false, voteTarget: null }
         },
-        werewords: {
-          deckKey: "hk_local",
-          secretWord: "茶餐廳凍檸茶",
-          mayorId: hostId,
-          seerId: null,
-          wolfIds: [],
-          lastToken: null,
-          tokenHistory: [],
-          guessedCorrectly: false,
-          winner: null
-        }
+        werewords: { deckKey: "hk_local", secretWord: "茶餐廳凍檸茶", mayorId: hostId, seerId: null, wolfIds: [], lastToken: null, guessedCorrectly: false, winner: null }
       };
     }
 
-    function saveSession() {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    }
+    function saveSession() { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
 
     function getSavedFirebaseConfig() {
-      try { return JSON.parse(localStorage.getItem(CFG_KEY) || "null"); } catch { return null; }
+      try {
+        const raw = localStorage.getItem(CFG_KEY);
+        if (!raw) return DEFAULT_FB_CFG;
+        const parsed = JSON.parse(raw);
+        return (parsed && parsed.apiKey && parsed.databaseURL) ? parsed : DEFAULT_FB_CFG;
+      } catch {
+        return DEFAULT_FB_CFG;
+      }
     }
 
     function connectFirebase(cfgObj) {
       if (!cfgObj || !cfgObj.databaseURL || !cfgObj.apiKey) {
-        db = null;
-        isLive = false;
-        updateSyncPill();
-        return false;
+        db = null; isLive = false; updateSyncPill(); return false;
       }
       const app = getApps().length ? getApps()[0] : initializeApp(cfgObj);
       db = getDatabase(app);
@@ -244,8 +223,7 @@
     function subscribeRoom(code) {
       if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
       if (!isLive || !db || !code) return;
-      const roomRef = ref(db, `rooms/${code}`);
-      unsubscribeRoom = onValue(roomRef, (snap) => {
+      unsubscribeRoom = onValue(ref(db, `rooms/${code}`), (snap) => {
         if (!snap.exists()) return;
         roomState = { ...createDefaultRoom(session.myId, session.name), ...snap.val() };
         roomState.players = roomState.players || {};
@@ -267,17 +245,10 @@
     }
 
     async function updateRoomRoot(obj) {
-      if (isLive && db && session.roomCode) {
-        await update(ref(db, `rooms/${session.roomCode}`), obj);
-      } else {
-        roomState = { ...roomState, ...obj };
-        render();
-      }
+      if (isLive && db && session.roomCode) await update(ref(db, `rooms/${session.roomCode}`), obj);
+      else { roomState = { ...roomState, ...obj }; render(); }
     }
 
-    // =========================================================================
-    // 2. 一夜狼人結算與投票計分
-    // =========================================================================
     function resolveOneNightActions(playersMap, centerCards, nightActions = []) {
       const nextPlayers = {};
       Object.entries(playersMap).forEach(([id, p]) => {
@@ -291,16 +262,13 @@
       const dopActions = nightActions.filter((a) => a.roleKey === "doppelganger");
       const expanded = [];
       dopActions.forEach((act) => {
-        const actor = nextPlayers[act.actorId];
-        const target = nextPlayers[act.targetPlayerId];
+        const actor = nextPlayers[act.actorId], target = nextPlayers[act.targetPlayerId];
         if (!actor || !target || act.actorId === act.targetPlayerId) return;
         const copiedKey = target.originalRole;
         const cfg = ONE_NIGHT_ROLES[copiedKey];
         actor.copiedRole = copiedKey;
         logs.push({ order: 0.5, text: `化身幽靈 ${actor.name} 複製咗 ${target.name}（${getRoleName(copiedKey)}）` });
-        if (cfg && cfg.order > 0 && copiedKey !== "doppelganger") {
-          expanded.push({ ...act, roleKey: copiedKey, isCopied: true, order: cfg.order });
-        }
+        if (cfg && cfg.order > 0 && copiedKey !== "doppelganger") expanded.push({ ...act, roleKey: copiedKey, isCopied: true, order: cfg.order });
       });
 
       const queue = [
@@ -316,11 +284,8 @@
           nextCenter[act.centerIndex] = "werewolf";
           logs.push({ order: act.order, text: `${actor.name}${tag}將底牌 #${act.centerIndex + 1} 換成狼人` });
         } else if (act.roleKey === "seer") {
-          if (act.mode === "player" && nextPlayers[act.targetPlayerId]) {
-            logs.push({ order: act.order, text: `${actor.name}${tag}查驗咗 ${nextPlayers[act.targetPlayerId].name}` });
-          } else if (Array.isArray(act.centerIndices)) {
-            logs.push({ order: act.order, text: `${actor.name}${tag}睇咗底牌 ${act.centerIndices.map((i) => `#${i + 1}`).join("、")}` });
-          }
+          if (act.mode === "player" && nextPlayers[act.targetPlayerId]) logs.push({ order: act.order, text: `${actor.name}${tag}查驗咗 ${nextPlayers[act.targetPlayerId].name}` });
+          else if (Array.isArray(act.centerIndices)) logs.push({ order: act.order, text: `${actor.name}${tag}睇咗底牌 ${act.centerIndices.map((i) => `#${i + 1}`).join("、")}` });
         } else if (act.roleKey === "robber" && nextPlayers[act.targetPlayerId] && act.actorId !== act.targetPlayerId) {
           const t = nextPlayers[act.targetPlayerId];
           [actor.currentRole, t.currentRole] = [t.currentRole, actor.currentRole];
@@ -344,40 +309,29 @@
       entries.forEach(([, p]) => { if (p.voteTarget && p.voteTarget in tally) tally[p.voteTarget] += 1; });
       const maxVotes = Math.max(0, ...Object.values(tally));
       let eliminated = maxVotes > 0 ? Object.entries(tally).filter(([, c]) => c === maxVotes).map(([id]) => id) : [];
-
       eliminated.slice().forEach((id) => {
         const p = playersMap[id];
-        if ((p?.currentRole === "hunter" || p?.copiedRole === "hunter") && p?.voteTarget && !eliminated.includes(p.voteTarget)) {
-          eliminated.push(p.voteTarget);
-        }
+        if ((p?.currentRole === "hunter" || p?.copiedRole === "hunter") && p?.voteTarget && !eliminated.includes(p.voteTarget)) eliminated.push(p.voteTarget);
       });
-
       const isWolf = (k) => k === "werewolf" || k === "alpha_wolf";
       const wolfIds = entries.filter(([, p]) => isWolf(p.currentRole) || isWolf(p.copiedRole)).map(([id]) => id);
       const wolfDied = eliminated.some((id) => wolfIds.includes(id));
       const tannerDied = eliminated.some((id) => playersMap[id]?.currentRole === "tanner" || playersMap[id]?.copiedRole === "tanner");
-
       let reason = "好人陣營獲勝！";
       if (tannerDied && !wolfDied) reason = "皮匠成功被投死，獨立獲勝！";
       else if (wolfIds.length > 0) reason = wolfDied ? "成功處決狼人，好人陣營獲勝！" : "冇狼人被處決，狼人陣營獲勝！";
       else reason = eliminated.length === 0 ? "全場冇狼且無人出局，好人獲勝！" : "全場冇狼但有人出局，陣營逆轉！";
-
       return { tally, eliminated, reason };
     }
 
-    // =========================================================================
-    // 3. 夜晚行動 UI
-    // =========================================================================
     function buildNightActionUI(myId, roleKey, playersMap, centerCards, nightDone) {
       const cfg = ONE_NIGHT_ROLES[roleKey];
       if (!cfg) return `<div class="card">等待其他玩家…</div>`;
       if (nightDone) return `<div class="card"><span class="badge done">已完成夜晚行動</span><p class="muted">等待全體完成或房主進入白天。</p></div>`;
-
       const others = Object.entries(playersMap).filter(([id]) => id !== myId);
       const playerBtns = (mode) => others.map(([id, p]) => `<button type="button" class="choice-btn" data-action="night-pick-player" data-mode="${mode}" data-player-id="${id}">${p.name}</button>`).join("");
       const centerBtns = (maxPick) => centerCards.map((_, i) => `<button type="button" class="choice-btn" data-action="night-pick-center" data-max="${maxPick}" data-center-index="${i}">底牌 #${i + 1}</button>`).join("");
       const confirmBtn = (label) => `<button type="button" class="primary-btn" id="btn-confirm-night" data-action="night-confirm" data-role="${roleKey}" disabled>${label}</button>`;
-
       switch (cfg.action) {
         case "view_wolves": {
           const wolves = others.filter(([, p]) => p.originalRole === "werewolf" || p.originalRole === "alpha_wolf").map(([, p]) => p.name);
@@ -392,25 +346,16 @@
           const masons = others.filter(([, p]) => p.originalRole === "mason").map(([, p]) => p.name);
           return `<div class="card"><h3>${cfg.name}</h3><p>${masons.length ? `另一守夜人：<strong>${masons.join("、")}</strong>` : "得你一個守夜人"}</p><button type="button" class="primary-btn" data-action="night-confirm" data-role="${roleKey}">我知道了</button></div>`;
         }
-        case "swap_center_to_wolf":
-          return `<div class="card"><h3>${cfg.name}</h3><div class="grid-3">${centerBtns(1)}</div>${confirmBtn("確認換成狼人")}</div>`;
-        case "peek_1_player_or_2_center":
-          return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("single")}</div><div class="grid-3">${centerBtns(2)}</div>${confirmBtn("確認查驗")}</div>`;
+        case "swap_center_to_wolf": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-3">${centerBtns(1)}</div>${confirmBtn("確認換成狼人")}</div>`;
+        case "peek_1_player_or_2_center": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("single")}</div><div class="grid-3">${centerBtns(2)}</div>${confirmBtn("確認查驗")}</div>`;
         case "swap_player_and_peek":
-        case "copy_player_role":
-          return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("single")}</div>${confirmBtn("確認執行")}</div>`;
-        case "swap_two_others":
-          return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("double")}</div>${confirmBtn("確認對調")}</div>`;
-        case "swap_with_center":
-          return `<div class="card"><h3>${cfg.name}</h3><div class="grid-3">${centerBtns(1)}</div>${confirmBtn("確認交換")}</div>`;
-        default:
-          return `<div class="card"><h3>${cfg.name}</h3><p class="muted">${cfg.summary}</p><button type="button" class="primary-btn" data-action="night-confirm" data-role="${roleKey}">準備好</button></div>`;
+        case "copy_player_role": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("single")}</div>${confirmBtn("確認執行")}</div>`;
+        case "swap_two_others": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-2">${playerBtns("double")}</div>${confirmBtn("確認對調")}</div>`;
+        case "swap_with_center": return `<div class="card"><h3>${cfg.name}</h3><div class="grid-3">${centerBtns(1)}</div>${confirmBtn("確認交換")}</div>`;
+        default: return `<div class="card"><h3>${cfg.name}</h3><p class="muted">${cfg.summary}</p><button type="button" class="primary-btn" data-action="night-confirm" data-role="${roleKey}">準備好</button></div>`;
       }
     }
 
-    // =========================================================================
-    // 4. 渲染畫面
-    // =========================================================================
     function getRoomUrl(code) {
       const u = new URL(window.location.href);
       u.searchParams.set("room", code);
@@ -419,8 +364,7 @@
 
     function render() {
       const root = document.getElementById("view-root");
-      const pillRoom = document.getElementById("pill-room");
-      pillRoom.textContent = session.roomCode ? `房號 ${session.roomCode}` : "未入房";
+      document.getElementById("pill-room").textContent = session.roomCode ? `房號 ${session.roomCode}` : "未入房";
 
       if (!session.roomCode) {
         const params = new URLSearchParams(window.location.search);
@@ -435,9 +379,9 @@
               <button data-action="enter-room" data-host="0">加入房間</button>
             </div>
             <details>
-              <summary>Firebase Realtime Database 設定（留空即用本機 Demo）</summary>
+              <summary>Firebase 設定（已內置預設，可按需覆蓋）</summary>
               <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
-                <textarea id="inp-fb-cfg" placeholder='{"apiKey":"...","databaseURL":"https://xxx.firebaseio.com","projectId":"..."}'>${savedCfg ? JSON.stringify(savedCfg) : ""}</textarea>
+                <textarea id="inp-fb-cfg">${JSON.stringify(savedCfg, null, 2)}</textarea>
                 <button data-action="save-fb-cfg">儲存並測試連線</button>
               </div>
             </details>
@@ -452,7 +396,6 @@
       const players = roomState.players || {};
       const me = players[session.myId] || { name: session.name, originalRole: "villager", nightDone: false, voteTarget: null };
 
-      // 頂部模式切換（房主可切）
       let html = `
         <div class="card">
           <div class="row" style="justify-content:space-between">
@@ -469,174 +412,54 @@
       `;
 
       if (phase === "LOBBY") {
-        html += `
-          <div class="card">
-            <div class="qr-wrap" id="qr-box"></div>
-            <div class="row">
-              <button style="flex:1" data-action="copy-link">複製入房 Link</button>
-              ${!isLive ? `<button data-action="add-mock">+ 加模擬朋友</button>` : ""}
-            </div>
-            ${Object.keys(players).length > 10 ? `<div class="log-item">提示：超過 10 人建議分 A / B 兩檯玩。</div>` : ""}
-          </div>
-        `;
-
+        html += `<div class="card"><div class="qr-wrap" id="qr-box"></div><div class="row"><button style="flex:1" data-action="copy-link">複製入房 Link</button>${!isLive ? `<button data-action="add-mock">+ 加模擬朋友</button>` : ""}</div>${Object.keys(players).length > 10 ? `<div class="log-item">提示：超過 10 人建議分 A / B 兩檯玩。</div>` : ""}</div>`;
         if (gameType === "one_night") {
           const chips = Object.entries(ONE_NIGHT_ROLES).map(([k, cfg]) => {
             const cnt = (roomState.selectedRoles || []).filter((r) => r === k).length;
             return `<div class="role-chip ${cnt ? "selected" : ""}"><span>${cfg.name} ×${cnt}</span><div class="row"><button style="padding:3px 8px" data-action="role-dec" data-role="${k}">-</button><button style="padding:3px 8px" data-action="role-inc" data-role="${k}">+</button></div></div>`;
           }).join("");
-          html += `
-            <div class="card">
-              <strong>一夜狼人牌組</strong>
-              <div class="grid-3">
-                <button data-action="preset" data-preset="starter">新手</button>
-                <button data-action="preset" data-preset="classic">經典</button>
-                <button data-action="preset" data-preset="chaos">爆笑</button>
-              </div>
-              <div class="grid-2">${chips}</div>
-              ${isHost ? `<button class="primary-btn" data-action="start-one-night">發牌並開始夜晚</button>` : `<p class="muted">等待房主發牌…</p>`}
-            </div>
-          `;
+          html += `<div class="card"><strong>一夜狼人牌組</strong><div class="grid-3"><button data-action="preset" data-preset="starter">新手</button><button data-action="preset" data-preset="classic">經典</button><button data-action="preset" data-preset="chaos">爆笑</button></div><div class="grid-2">${chips}</div>${isHost ? `<button class="primary-btn" data-action="start-one-night">發牌並開始夜晚</button>` : `<p class="muted">等待房主發牌…</p>`}</div>`;
         } else {
           const ww = roomState.werewords || {};
           const deckOpts = Object.entries(WEREWORDS_DECK).map(([k, d]) => `<option value="${k}" ${ww.deckKey === k ? "selected" : ""}>${d.label}</option>`).join("");
-          html += `
-            <div class="card">
-              <strong>狼人真言設定</strong>
-              <select id="sel-ww-deck" data-action="ww-deck">${deckOpts}</select>
-              ${isHost ? `<button class="primary-btn" data-action="start-werewords">抽詞並開始狼人真言</button>` : `<p class="muted">等待房主抽詞…</p>`}
-            </div>
-          `;
+          html += `<div class="card"><strong>狼人真言設定</strong><select id="sel-ww-deck" data-action="ww-deck">${deckOpts}</select>${isHost ? `<button class="primary-btn" data-action="start-werewords">抽詞並開始狼人真言</button>` : `<p class="muted">等待房主抽詞…</p>`}</div>`;
         }
-
         root.innerHTML = html;
         const qrBox = document.getElementById("qr-box");
         if (qrBox) { qrBox.innerHTML = ""; new QRCode(qrBox, { text: getRoomUrl(session.roomCode), width: 136, height: 136 }); }
         return;
       }
 
-      // --- 狼人真言進行中 ---
-      if (gameType === "werewords" && (phase === "WW_PLAY" || phase === "WW_GUESS_WOLF" || phase === "WW_GUESS_SEER" || phase === "WW_END")) {
+      if (gameType === "werewords" && ["WW_PLAY", "WW_GUESS_WOLF", "WW_GUESS_SEER", "WW_END"].includes(phase)) {
         const ww = roomState.werewords;
         const isMayor = ww.mayorId === session.myId;
         const isWolf = (ww.wolfIds || []).includes(session.myId);
         const isSeer = ww.seerId === session.myId;
         const canSeeWord = isMayor || isWolf || isSeer;
         const lastMeta = TOKEN_META[ww.lastToken];
-
-        html += `
-          <div class="card">
-            <div class="row" style="justify-content:space-between">
-              <span class="badge done">${WEREWORDS_DECK[ww.deckKey]?.label || "詞庫"}</span>
-              <span class="pill">村長：${players[ww.mayorId]?.name || "-"}</span>
-            </div>
-            <div class="hold-card ${isRevealingCard ? "revealed" : ""}" id="hold-card">
-              ${isRevealingCard
-                ? (canSeeWord
-                    ? `<div style="font-size:24px;font-weight:800">${ww.secretWord}</div><div class="muted">${isMayor ? "你是村長" : isWolf ? "你是狼人" : "你是先知"}</div>`
-                    : `<div style="font-size:20px;font-weight:700">村民</div><div class="muted">向村長問是非題搵出詞彙</div>`)
-                : `<strong>長按睇詞彙／身分</strong><span class="muted">放手即收</span>`
-              }
-            </div>
-            <div class="signal-banner" style="color:${lastMeta?.color || "var(--muted)"}">
-              ${lastMeta ? lastMeta.label : "等待村長第一個標記…"}
-            </div>
-          </div>
-        `;
-
-        if (isMayor && phase === "WW_PLAY") {
-          html += `
-            <div class="card">
-              <strong>村長快速反饋</strong>
-              <div class="grid-2">
-                ${Object.entries(TOKEN_META).map(([k, m]) => `<button data-action="ww-token" data-token="${k}">${m.label}</button>`).join("")}
-              </div>
-              <div class="grid-2">
-                <button class="success-btn" data-action="ww-guessed">估中咗！轉投狼人</button>
-                <button data-action="ww-timeout">時間到／估唔中</button>
-              </div>
-            </div>
-          `;
-        }
-
-        if (phase === "WW_GUESS_WOLF" || phase === "WW_GUESS_SEER") {
-          const title = phase === "WW_GUESS_WOLF" ? "公投邊個係狼人" : "狼人投票搵出先知";
-          html += `
-            <div class="card">
-              <strong>${title}</strong>
-              <div class="grid-2">
-                ${Object.entries(players).filter(([id]) => id !== session.myId).map(([id, p]) =>
-                  `<button class="choice-btn ${me.voteTarget === id ? "active" : ""}" data-action="vote-select" data-target-id="${id}">${p.name}</button>`
-                ).join("")}
-              </div>
-              <button class="primary-btn" id="btn-submit-vote" data-action="vote-confirm" ${me.voteTarget ? "disabled" : ""}>${me.voteTarget ? "已鎖定投票" : "確認投票"}</button>
-              ${isHost ? `<button data-action="ww-finish-round">結算本局</button>` : ""}
-            </div>
-          `;
-        }
-
-        if (phase === "WW_END") {
-          html += `
-            <div class="card">
-              <h2 style="margin:0">${ww.winner || "本局結束"}</h2>
-              <p>秘密詞彙：<strong>${ww.secretWord}</strong></p>
-              <p class="muted">狼人：${(ww.wolfIds || []).map((id) => players[id]?.name).join("、") || "-"} ｜ 先知：${players[ww.seerId]?.name || "-"}</p>
-              ${isHost ? `<button class="primary-btn" data-action="back-lobby">再來一局</button>` : ""}
-            </div>
-          `;
-        }
-
+        html += `<div class="card"><div class="row" style="justify-content:space-between"><span class="badge done">${WEREWORDS_DECK[ww.deckKey]?.label || "詞庫"}</span><span class="pill">村長：${players[ww.mayorId]?.name || "-"}</span></div><div class="hold-card ${isRevealingCard ? "revealed" : ""}" id="hold-card">${isRevealingCard ? (canSeeWord ? `<div style="font-size:24px;font-weight:800">${ww.secretWord}</div><div class="muted">${isMayor ? "你是村長" : isWolf ? "你是狼人" : "你是先知"}</div>` : `<div style="font-size:20px;font-weight:700">村民</div><div class="muted">向村長問是非題搵出詞彙</div>`) : `<strong>長按睇詞彙／身分</strong><span class="muted">放手即收</span>`}</div><div class="signal-banner" style="color:${lastMeta?.color || "var(--muted)"}">${lastMeta ? lastMeta.label : "等待村長第一個標記…"}</div></div>`;
+        if (isMayor && phase === "WW_PLAY") html += `<div class="card"><strong>村長快速反饋</strong><div class="grid-2">${Object.entries(TOKEN_META).map(([k, m]) => `<button data-action="ww-token" data-token="${k}">${m.label}</button>`).join("")}</div><div class="grid-2"><button class="success-btn" data-action="ww-guessed">估中咗！轉投狼人</button><button data-action="ww-timeout">時間到／估唔中</button></div></div>`;
+        if (phase === "WW_GUESS_WOLF" || phase === "WW_GUESS_SEER") html += `<div class="card"><strong>${phase === "WW_GUESS_WOLF" ? "公投邊個係狼人" : "狼人投票搵出先知"}</strong><div class="grid-2">${Object.entries(players).filter(([id]) => id !== session.myId).map(([id, p]) => `<button class="choice-btn ${me.voteTarget === id ? "active" : ""}" data-action="vote-select" data-target-id="${id}">${p.name}</button>`).join("")}</div><button class="primary-btn" id="btn-submit-vote" data-action="vote-confirm" ${me.voteTarget ? "disabled" : ""}>${me.voteTarget ? "已鎖定投票" : "確認投票"}</button>${isHost ? `<button data-action="ww-finish-round">結算本局</button>` : ""}</div>`;
+        if (phase === "WW_END") html += `<div class="card"><h2 style="margin:0">${ww.winner || "本局結束"}</h2><p>秘密詞彙：<strong>${ww.secretWord}</strong></p><p class="muted">狼人：${(ww.wolfIds || []).map((id) => players[id]?.name).join("、") || "-"} ｜ 先知：${players[ww.seerId]?.name || "-"}</p>${isHost ? `<button class="primary-btn" data-action="back-lobby">再來一局</button>` : ""}</div>`;
         root.innerHTML = html;
         bindHoldCard();
         return;
       }
 
-      // --- 一夜狼人進行中 ---
       const activeRole = me.copiedRole || me.originalRole;
-      const holdCard = `
-        <div class="hold-card ${isRevealingCard ? "revealed" : ""}" id="hold-card">
-          ${isRevealingCard
-            ? `<div style="font-size:24px;font-weight:800">${ONE_NIGHT_ROLES[me.originalRole]?.name}</div>
-               <div class="muted">${ONE_NIGHT_ROLES[me.originalRole]?.summary || ""}</div>
-               ${me.copiedRole ? `<span class="badge done" style="margin-top:6px">已複製：${ONE_NIGHT_ROLES[me.copiedRole]?.name}</span>` : ""}`
-            : `<strong>長按睇身分</strong><span class="muted">防隔離偷窺</span>`
-          }
-        </div>
-      `;
-
+      const holdCard = `<div class="hold-card ${isRevealingCard ? "revealed" : ""}" id="hold-card">${isRevealingCard ? `<div style="font-size:24px;font-weight:800">${ONE_NIGHT_ROLES[me.originalRole]?.name}</div><div class="muted">${ONE_NIGHT_ROLES[me.originalRole]?.summary || ""}</div>${me.copiedRole ? `<span class="badge done" style="margin-top:6px">已複製：${ONE_NIGHT_ROLES[me.copiedRole]?.name}</span>` : ""}` : `<strong>長按睇身分</strong><span class="muted">防隔離偷窺</span>`}</div>`;
       if (phase === "NIGHT") {
-        html += `<div class="card">${holdCard}</div>`;
-        html += buildNightActionUI(session.myId, activeRole, players, roomState.centerCards || [], !!me.nightDone);
-        if (isHost) html += `<button class="primary-btn" data-action="finish-night">結算換牌並進入白天</button>`;
+        html += `<div class="card">${holdCard}</div>${buildNightActionUI(session.myId, activeRole, players, roomState.centerCards || [], !!me.nightDone)}${isHost ? `<button class="primary-btn" data-action="finish-night">結算換牌並進入白天</button>` : ""}`;
       } else if (phase === "DAY") {
         const sec = Math.max(0, Math.ceil(((roomState.meta?.phaseEndTime || 0) - Date.now()) / 1000));
         html += `<div class="card"><div class="row" style="justify-content:space-between"><strong>白天討論</strong><span class="timer ${sec <= 30 ? "danger" : ""}" id="timer-val">${sec}s</span></div>${holdCard}${isHost ? `<button class="primary-btn" data-action="start-vote">開始暗票</button>` : ""}</div>`;
       } else if (phase === "VOTE") {
-        html += `
-          <div class="card">
-            <strong>暗票處決</strong>
-            <div class="grid-2">
-              ${Object.entries(players).filter(([id]) => id !== session.myId).map(([id, p]) =>
-                `<button class="choice-btn ${me.voteTarget === id ? "active" : ""}" data-action="vote-select" data-target-id="${id}">${p.name}</button>`
-              ).join("")}
-            </div>
-            <button class="primary-btn" id="btn-submit-vote" data-action="vote-confirm" ${me.voteTarget ? "disabled" : ""}>${me.voteTarget ? "已鎖定選票" : "確認投票"}</button>
-            ${isHost ? `<button data-action="reveal-one-night">揭曉真相</button>` : ""}
-          </div>
-        `;
+        html += `<div class="card"><strong>暗票處決</strong><div class="grid-2">${Object.entries(players).filter(([id]) => id !== session.myId).map(([id, p]) => `<button class="choice-btn ${me.voteTarget === id ? "active" : ""}" data-action="vote-select" data-target-id="${id}">${p.name}</button>`).join("")}</div><button class="primary-btn" id="btn-submit-vote" data-action="vote-confirm" ${me.voteTarget ? "disabled" : ""}>${me.voteTarget ? "已鎖定選票" : "確認投票"}</button>${isHost ? `<button data-action="reveal-one-night">揭曉真相</button>` : ""}</div>`;
       } else if (phase === "REVEAL") {
         const res = roomState.result || { tally: {}, reason: "" };
         const base = roomState.resolvedPlayers || players;
-        html += `
-          <div class="card">
-            <h2 style="margin:0">${res.reason}</h2>
-            ${(roomState.logs || []).map((l) => `<div class="log-item">${l.text}</div>`).join("") || `<div class="log-item">冇換牌紀錄</div>`}
-            ${Object.entries(base).map(([id, p]) => `<div class="player-row"><span>${p.name}（${res.tally?.[id] || 0}票）</span><span>${ONE_NIGHT_ROLES[p.originalRole]?.name} → <strong>${ONE_NIGHT_ROLES[p.currentRole]?.name}</strong></span></div>`).join("")}
-            ${isHost ? `<button class="primary-btn" data-action="back-lobby">再來一局</button>` : ""}
-          </div>
-        `;
+        html += `<div class="card"><h2 style="margin:0">${res.reason}</h2>${(roomState.logs || []).map((l) => `<div class="log-item">${l.text}</div>`).join("") || `<div class="log-item">冇換牌紀錄</div>`}${Object.entries(base).map(([id, p]) => `<div class="player-row"><span>${p.name}（${res.tally?.[id] || 0}票）</span><span>${ONE_NIGHT_ROLES[p.originalRole]?.name} → <strong>${ONE_NIGHT_ROLES[p.currentRole]?.name}</strong></span></div>`).join("")}${isHost ? `<button class="primary-btn" data-action="back-lobby">再來一局</button>` : ""}</div>`;
       }
-
       root.innerHTML = html;
       bindHoldCard();
     }
@@ -651,9 +474,6 @@
       el.addEventListener("pointerleave", hide);
     }
 
-    // =========================================================================
-    // 5. 事件委派
-    // =========================================================================
     document.addEventListener("click", async (e) => {
       const el = e.target.closest("[data-action]");
       if (!el) return;
@@ -671,7 +491,6 @@
         session.roomCode = (document.getElementById("inp-room")?.value || "8842").trim() || "8842";
         saveSession();
         connectFirebase(getSavedFirebaseConfig());
-
         if (isLive && db) {
           const roomRef = ref(db, `rooms/${session.roomCode}`);
           const snap = await get(roomRef);
@@ -701,11 +520,9 @@
         const idx = Object.keys(roomState.players).length + 1;
         roomState.players[`p_mock_${idx}`] = { name: `朋友 ${idx}`, isHost: false, originalRole: "villager", currentRole: "villager", copiedRole: null, nightDone: false, voteTarget: null };
         render();
-      } else if (action === "set-game") {
-        await patchRoom("meta/gameType", el.dataset.game);
-      } else if (action === "preset") {
-        await patchRoom("selectedRoles", [...PRESETS[el.dataset.preset]]);
-      } else if (action === "role-inc" || action === "role-dec") {
+      } else if (action === "set-game") await patchRoom("meta/gameType", el.dataset.game);
+      else if (action === "preset") await patchRoom("selectedRoles", [...PRESETS[el.dataset.preset]]);
+      else if (action === "role-inc" || action === "role-dec") {
         const list = [...(roomState.selectedRoles || [])];
         if (action === "role-inc") list.push(el.dataset.role);
         else { const i = list.indexOf(el.dataset.role); if (i !== -1) list.splice(i, 1); }
@@ -719,16 +536,7 @@
         ids.forEach((id, idx) => { players[id] = { ...players[id], originalRole: pool[idx], currentRole: pool[idx], copiedRole: null, nightDone: false, voteTarget: null }; });
         nightDraft = { selectedPlayers: [], selectedCenters: [], isSubmitting: false };
         voteInFlight = false; pendingVoteTarget = null;
-        await updateRoomRoot({
-          players,
-          centerCards: pool.slice(ids.length, ids.length + 3),
-          nightActions: [],
-          nightSubmittedByActor: {},
-          resolvedPlayers: null,
-          logs: [],
-          result: null,
-          "meta/phase": "NIGHT"
-        });
+        await updateRoomRoot({ players, centerCards: pool.slice(ids.length, ids.length + 3), nightActions: [], nightSubmittedByActor: {}, resolvedPlayers: null, logs: [], result: null, "meta/phase": "NIGHT" });
       } else if (action === "night-pick-player" || action === "night-pick-center") {
         if (action === "night-pick-player") {
           const id = el.dataset.playerId, mode = el.dataset.mode;
@@ -755,25 +563,13 @@
         } else if (rk === "troublemaker") [payload.targetA, payload.targetB] = nightDraft.selectedPlayers;
         else if (["robber", "doppelganger"].includes(rk)) payload.targetPlayerId = nightDraft.selectedPlayers[0];
         else if (["drunk", "alpha_wolf"].includes(rk)) payload.centerIndex = nightDraft.selectedCenters[0];
-
-        const nextActions = [...(roomState.nightActions || []), payload];
-        await updateRoomRoot({
-          nightActions: nextActions,
-          [`nightSubmittedByActor/${session.myId}`]: true,
-          [`players/${session.myId}/nightDone`]: true
-        });
+        await updateRoomRoot({ nightActions: [...(roomState.nightActions || []), payload], [`nightSubmittedByActor/${session.myId}`]: true, [`players/${session.myId}/nightDone`]: true });
         nightDraft.isSubmitting = false;
       } else if (action === "finish-night") {
         const res = resolveOneNightActions(roomState.players, roomState.centerCards || [], roomState.nightActions || []);
-        await updateRoomRoot({
-          resolvedPlayers: res.players,
-          logs: res.logs,
-          "meta/phaseEndTime": Date.now() + (roomState.meta?.daySeconds || 180) * 1000,
-          "meta/phase": "DAY"
-        });
-      } else if (action === "start-vote") {
-        await patchRoom("meta/phase", "VOTE");
-      } else if (action === "vote-select") {
+        await updateRoomRoot({ resolvedPlayers: res.players, logs: res.logs, "meta/phaseEndTime": Date.now() + (roomState.meta?.daySeconds || 180) * 1000, "meta/phase": "DAY" });
+      } else if (action === "start-vote") await patchRoom("meta/phase", "VOTE");
+      else if (action === "vote-select") {
         pendingVoteTarget = el.dataset.targetId;
         document.querySelectorAll('[data-action="vote-select"]').forEach((b) => b.classList.toggle("active", b.dataset.targetId === pendingVoteTarget));
         const btn = document.getElementById("btn-submit-vote");
@@ -781,19 +577,14 @@
       } else if (action === "vote-confirm") {
         if (!pendingVoteTarget || voteInFlight || roomState.players[session.myId]?.voteTarget) return;
         voteInFlight = true;
-        if (isLive && db) {
-          await runTransaction(ref(db, `rooms/${session.roomCode}/players/${session.myId}/voteTarget`), (cur) => cur ? undefined : pendingVoteTarget);
-        } else {
-          roomState.players[session.myId].voteTarget = pendingVoteTarget;
-          render();
-        }
+        if (isLive && db) await runTransaction(ref(db, `rooms/${session.roomCode}/players/${session.myId}/voteTarget`), (cur) => cur ? undefined : pendingVoteTarget);
+        else { roomState.players[session.myId].voteTarget = pendingVoteTarget; render(); }
         voteInFlight = false;
       } else if (action === "reveal-one-night") {
         const result = evaluateOneNightVotes(roomState.resolvedPlayers || roomState.players);
         await updateRoomRoot({ result, "meta/phase": "REVEAL" });
-      } else if (action === "ww-deck") {
-        await patchRoom("werewords/deckKey", el.value);
-      } else if (action === "start-werewords") {
+      } else if (action === "ww-deck") await patchRoom("werewords/deckKey", el.value);
+      else if (action === "start-werewords") {
         const ids = Object.keys(roomState.players);
         const shuffled = [...ids].sort(() => Math.random() - 0.5);
         const mayorId = shuffled[0];
@@ -804,14 +595,9 @@
         const secretWord = words[Math.floor(Math.random() * words.length)];
         const players = { ...roomState.players };
         ids.forEach((id) => { players[id] = { ...players[id], voteTarget: null }; });
-        await updateRoomRoot({
-          players,
-          werewords: { deckKey, secretWord, mayorId, wolfIds, seerId, lastToken: null, guessedCorrectly: false, winner: null },
-          "meta/phase": "WW_PLAY"
-        });
-      } else if (action === "ww-token") {
-        await patchRoom("werewords/lastToken", el.dataset.token);
-      } else if (action === "ww-guessed") {
+        await updateRoomRoot({ players, werewords: { deckKey, secretWord, mayorId, wolfIds, seerId, lastToken: null, guessedCorrectly: false, winner: null }, "meta/phase": "WW_PLAY" });
+      } else if (action === "ww-token") await patchRoom("werewords/lastToken", el.dataset.token);
+      else if (action === "ww-guessed") {
         const players = { ...roomState.players };
         Object.keys(players).forEach((id) => { players[id] = { ...players[id], voteTarget: null }; });
         await updateRoomRoot({ players, "werewords/guessedCorrectly": true, "meta/phase": "WW_GUESS_SEER" });
@@ -829,9 +615,7 @@
         if (ww.guessedCorrectly) winner = ww.seerId === top ? "狼人反勝！（搵中先知）" : "好人陣營獲勝！";
         else winner = (ww.wolfIds || []).includes(top) ? "好人陣營獲勝！（投中狼人）" : "狼人陣營獲勝！";
         await updateRoomRoot({ "werewords/winner": winner, "meta/phase": "WW_END" });
-      } else if (action === "back-lobby") {
-        await patchRoom("meta/phase", "LOBBY");
-      }
+      } else if (action === "back-lobby") await patchRoom("meta/phase", "LOBBY");
     });
 
     setInterval(() => {
