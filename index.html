@@ -271,7 +271,9 @@
           <span id="nightStatusBadge" class="text-xs font-semibold text-indigo-300">進行中</span>
         </div>
         <div id="nightActionBody" class="space-y-3 text-sm"></div>
-        <div id="hostNightControls" class="hidden pt-2 border-t border-white/10">
+        <div id="nightFeedbackBox" class="hidden p-3.5 rounded-2xl bg-indigo-500/15 border border-indigo-400/35 text-xs text-indigo-100 leading-relaxed space-y-1"></div>
+        <div id="hostNightControls" class="hidden pt-2 border-t border-white/10 space-y-2.5">
+          <div id="hostNightProgress" class="text-xs text-zinc-300 space-y-1.5"></div>
           <button id="btnAdvanceDay" class="w-full py-3 rounded-2xl bg-indigo-500 text-white font-bold text-sm active:scale-95">結算夜晚 → 進入白天討論</button>
         </div>
       </section>
@@ -329,6 +331,7 @@
           <h3 class="text-sm font-bold text-white" id="voteTitle">🗳️ 暗票投票</h3>
           <span id="voteCountBadge" class="text-xs text-zinc-400">0 / 0 已投</span>
         </div>
+        <div id="voteStatusPills" class="flex flex-wrap gap-1.5"></div>
         <p id="voteHint" class="text-xs text-zinc-400">揀一位你要投票嘅對象（原子交易防重複投票）。</p>
         <div id="voteButtonsGrid" class="grid grid-cols-2 gap-2"></div>
         <div id="hostVoteControls" class="hidden pt-2 border-t border-white/10">
@@ -426,8 +429,11 @@
     let roomData = null;
     let timerInterval = null;
     let nightSelections = {};
+    let lastVibrateSec = -1;
+    let leaveConfirmTimer = null;
+    let myNightFeedback = "";
 
-    // ---------- DOM SHORTCUTS ----------
+    // DOM selector helper
     const $ = (id) => document.getElementById(id);
 
     function showToast(msg, duration = 2600) {
@@ -716,6 +722,7 @@
       if (roomUnsub) { roomUnsub(); roomUnsub = null; }
       clearInterval(timerInterval);
       currentRoom = room;
+      localStorage.setItem("ph_last_room", room);
       const url = new URL(window.location.href);
       url.search = "";
       window.history.replaceState({}, "", url.toString());
@@ -731,11 +738,27 @@
       await roomWrite(currentRoom, "logs", logs);
     }
 
-    function leaveRoom() {
+    function leaveRoom(skipConfirm = false) {
+      if (!skipConfirm && currentRoom) {
+        if (!leaveConfirmTimer) {
+          showToast("再按一次「離開」確認退出房間", 2200);
+          $("btnLeaveRoom").textContent = "確認離開?";
+          leaveConfirmTimer = setTimeout(() => {
+            leaveConfirmTimer = null;
+            $("btnLeaveRoom").textContent = "離開";
+          }, 2200);
+          return;
+        }
+        clearTimeout(leaveConfirmTimer);
+        leaveConfirmTimer = null;
+        $("btnLeaveRoom").textContent = "離開";
+      }
       if (roomUnsub) { roomUnsub(); roomUnsub = null; }
       clearInterval(timerInterval);
+      localStorage.removeItem("ph_last_room");
       currentRoom = null;
       roomData = null;
+      myNightFeedback = "";
       $("viewRoom").classList.add("hidden");
       $("viewHome").classList.remove("hidden");
     }
@@ -984,37 +1007,126 @@
     function renderNightPanel(data, isHost) {
       $("hostNightControls").classList.toggle("hidden", !isHost);
       const roleId = data.initialRoles?.[myId] || "villager";
-      const submitted = Boolean(data.nightSubmittedByActor?.[myId]);
+      const submittedMap = data.nightSubmittedByActor || {};
+      const submitted = Boolean(submittedMap[myId]);
       const body = $("nightActionBody");
+      const fbBox = $("nightFeedbackBox");
       const players = data.players || {};
-      const others = Object.keys(players).filter(id => id !== myId);
+      const allIds = Object.keys(players);
+      const others = allIds.filter(id => id !== myId);
+      const center = data.centerRoles || [];
+
+      // 房主夜晚進度顯示
+      if (isHost) {
+        const doneCount = allIds.filter(id => submittedMap[id]).length;
+        const pendingNames = allIds.filter(id => !submittedMap[id]).map(id => escapeHtml(players[id]?.name || "玩家"));
+        const pct = allIds.length ? Math.round((doneCount / allIds.length) * 100) : 0;
+        $("hostNightProgress").innerHTML = `
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-semibold text-zinc-200">夜晚進度：${doneCount} / ${allIds.length} 人已提交</span>
+            <span class="text-indigo-300 font-bold">${pct}%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div class="h-full bg-indigo-500 transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+          ${pendingNames.length ? `<div class="text-[11px] text-amber-300/90">未完成：${pendingNames.join("、")}</div>` : `<div class="text-[11px] text-emerald-300 font-semibold">全員已完成，可以結算進入白天！</div>`}
+        `;
+      }
 
       if (submitted) {
         $("nightStatusBadge").textContent = "已提交 ✅";
         body.innerHTML = `<div class="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs">你嘅夜晚行動已記錄，等待房主結算進入白天。</div>`;
+        if (myNightFeedback) {
+          fbBox.classList.remove("hidden");
+          fbBox.innerHTML = myNightFeedback;
+        } else {
+          fbBox.classList.add("hidden");
+        }
         return;
       }
 
+      fbBox.classList.add("hidden");
       $("nightStatusBadge").textContent = "待行動";
       if (roleId === "werewolf" || roleId === "alphaWolf" || roleId === "minion") {
         const fellowWolves = others.filter(id => ["werewolf","alphaWolf"].includes(data.initialRoles?.[id]));
-        const info = fellowWolves.length
-          ? `你嘅狼同伴：<b>${fellowWolves.map(id => escapeHtml(players[id].name)).join("、")}</b>`
-          : (roleId === "minion" ? "場上目前冇狼人喺玩家手中。" : "你係孤狼，可按確認完成夜晚。");
-        body.innerHTML = `<p class="text-xs text-zinc-300">${info}</p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-indigo-500 text-white font-bold text-xs active:scale-95">確認已睇到資訊</button>`;
-        $("btnSubmitNight").onclick = () => submitNightAction({ type: roleId });
+        if (fellowWolves.length) {
+          const names = fellowWolves.map(id => escapeHtml(players[id].name)).join("、");
+          body.innerHTML = `<p class="text-xs text-zinc-300">你嘅狼同伴：<b>${names}</b></p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-indigo-500 text-white font-bold text-xs active:scale-95">確認已睇到資訊</button>`;
+          $("btnSubmitNight").onclick = () => submitNightAction({ type: roleId }, `你確認咗狼同伴：<b>${names}</b>`);
+        } else if (roleId === "minion") {
+          body.innerHTML = `<p class="text-xs text-zinc-300">場上目前冇狼人喺玩家手中。</p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-indigo-500 text-white font-bold text-xs active:scale-95">確認已睇到資訊</button>`;
+          $("btnSubmitNight").onclick = () => submitNightAction({ type: roleId }, "場上目前冇狼人喺玩家手中。");
+        } else {
+          body.innerHTML = `
+            <p class="text-xs text-zinc-300">你係孤狼！可以揀偷睇 <b>1 張中央牌</b>：</p>
+            <div class="grid grid-cols-3 gap-2">
+              ${[0,1,2].map(i => `<button data-ci="${i}" class="lw-btn py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs font-bold active:scale-95">中央 ${i+1}</button>`).join("")}
+            </div>
+          `;
+          document.querySelectorAll(".lw-btn").forEach(b => {
+            b.onclick = () => {
+              const ci = Number(b.dataset.ci);
+              const r = ROLES[center[ci]] || ROLES.villager;
+              submitNightAction({ type: roleId, centerIdx: ci }, `孤狼偷睇結果：中央 ${ci+1} 係 <b>${r.emoji} ${r.name}</b>`);
+            };
+          });
+        }
       } else if (roleId === "mason") {
         const otherMasons = others.filter(id => data.initialRoles?.[id] === "mason");
         const info = otherMasons.length ? `另一位守夜人：<b>${otherMasons.map(id => escapeHtml(players[id].name)).join("、")}</b>` : "另一張守夜人喺中央牌堆。";
         body.innerHTML = `<p class="text-xs text-zinc-300">${info}</p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-indigo-500 text-white font-bold text-xs active:scale-95">確認</button>`;
-        $("btnSubmitNight").onclick = () => submitNightAction({ type: "mason" });
-      } else if (roleId === "seer" || roleId === "robber" || roleId === "doppelganger") {
+        $("btnSubmitNight").onclick = () => submitNightAction({ type: "mason" }, info);
+      } else if (roleId === "seer") {
+        body.innerHTML = `
+          <p class="text-xs text-zinc-300">選擇查睇 <b>1 位玩家</b>，或者偷睇 <b>2 張中央牌</b>：</p>
+          <div class="grid grid-cols-2 gap-2">${others.map(id => `<button data-tid="${id}" class="nt-btn py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs font-bold active:scale-95">${escapeHtml(players[id].name)}</button>`).join("")}</div>
+          <div class="pt-2 border-t border-white/10 space-y-2">
+            <p class="text-[11px] text-zinc-400">或者揀 2 張中央牌：</p>
+            <div class="grid grid-cols-3 gap-2">
+              ${[0,1,2].map(i => `<button data-ci="${i}" class="sc-btn py-2 rounded-xl bg-white/5 border border-white/15 text-xs font-bold active:scale-95">中央 ${i+1}</button>`).join("")}
+            </div>
+            <button id="btnSubmitSeerCenter" class="w-full py-2 rounded-xl bg-indigo-500 text-white font-bold text-xs disabled:opacity-40" disabled>確認偷睇 2 張中央牌</button>
+          </div>
+        `;
+        document.querySelectorAll(".nt-btn").forEach(b => {
+          b.onclick = () => {
+            const tid = b.dataset.tid;
+            const r = ROLES[data.initialRoles?.[tid]] || ROLES.villager;
+            submitNightAction({ type: "seer", targetId: tid }, `預言家查驗結果：<b>${escapeHtml(players[tid].name)}</b> 係 <b>${r.emoji} ${r.name}</b>`);
+          };
+        });
+        const chosenC = [];
+        document.querySelectorAll(".sc-btn").forEach(b => {
+          b.onclick = () => {
+            const ci = Number(b.dataset.ci);
+            const idx = chosenC.indexOf(ci);
+            if (idx >= 0) { chosenC.splice(idx, 1); b.classList.remove("bg-indigo-500/30", "border-indigo-400"); }
+            else if (chosenC.length < 2) { chosenC.push(ci); b.classList.add("bg-indigo-500/30", "border-indigo-400"); }
+            $("btnSubmitSeerCenter").disabled = chosenC.length !== 2;
+          };
+        });
+        $("btnSubmitSeerCenter").onclick = () => {
+          chosenC.sort((a, b) => a - b);
+          const desc = chosenC.map(ci => {
+            const r = ROLES[center[ci]] || ROLES.villager;
+            return `中央 ${ci+1}：<b>${r.emoji} ${r.name}</b>`;
+          }).join(" ｜ ");
+          submitNightAction({ type: "seer", centerIndices: chosenC }, `預言家偷睇中央牌：${desc}`);
+        };
+      } else if (roleId === "robber" || roleId === "doppelganger") {
         body.innerHTML = `
           <p class="text-xs text-zinc-300">揀 1 位玩家：</p>
           <div class="grid grid-cols-2 gap-2">${others.map(id => `<button data-tid="${id}" class="nt-btn py-2.5 rounded-xl bg-white/5 border border-white/15 text-xs font-bold active:scale-95">${escapeHtml(players[id].name)}</button>`).join("")}</div>
         `;
         document.querySelectorAll(".nt-btn").forEach(b => {
-          b.onclick = () => submitNightAction({ type: roleId, targetId: b.dataset.tid });
+          b.onclick = () => {
+            const tid = b.dataset.tid;
+            const r = ROLES[data.initialRoles?.[tid]] || ROLES.villager;
+            const msg = roleId === "robber"
+              ? `你同 <b>${escapeHtml(players[tid].name)}</b> 交換咗牌！你而家嘅新身分係 <b>${r.emoji} ${r.name}</b>`
+              : `你複製咗 <b>${escapeHtml(players[tid].name)}</b> 嘅身分：<b>${r.emoji} ${r.name}</b>`;
+            submitNightAction({ type: roleId, targetId: tid }, msg);
+          };
         });
       } else if (roleId === "troublemaker") {
         body.innerHTML = `
@@ -1032,7 +1144,11 @@
             $("btnSubmitTM").disabled = chosen.length !== 2;
           };
         });
-        $("btnSubmitTM").onclick = () => submitNightAction({ type: "troublemaker", targets: chosen });
+        $("btnSubmitTM").onclick = () => {
+          const n1 = escapeHtml(players[chosen[0]]?.name || "");
+          const n2 = escapeHtml(players[chosen[1]]?.name || "");
+          submitNightAction({ type: "troublemaker", targets: chosen }, `你秘密交換咗 <b>${n1}</b> 同 <b>${n2}</b> 嘅身分牌！`);
+        };
       } else if (roleId === "drunk") {
         body.innerHTML = `
           <p class="text-xs text-zinc-300">揀 1 張中央牌交換（唔睇新牌）：</p>
@@ -1041,15 +1157,22 @@
           </div>
         `;
         document.querySelectorAll(".dr-btn").forEach(b => {
-          b.onclick = () => submitNightAction({ type: "drunk", centerIdx: Number(b.dataset.ci) });
+          b.onclick = () => {
+            const ci = Number(b.dataset.ci);
+            submitNightAction({ type: "drunk", centerIdx: ci }, `你已將自己張牌同 <b>中央 ${ci+1}</b> 交換（新身分未知）。`);
+          };
         });
+      } else if (roleId === "insomniac") {
+        body.innerHTML = `<p class="text-xs text-zinc-300">你係失眠者，天亮結算完之後可以再確認自己最終嘅身分牌。</p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-indigo-500 text-white font-bold text-xs active:scale-95">確認準備就緒</button>`;
+        $("btnSubmitNight").onclick = () => submitNightAction({ type: "insomniac" }, "天亮之後留意上方「白天討論」區顯示嘅最終身分！");
       } else {
         body.innerHTML = `<p class="text-xs text-zinc-300">你嘅角色夜晚無需額外操作，可以直接按確認。</p><button id="btnSubmitNight" class="w-full py-2.5 rounded-2xl bg-white/10 text-white font-bold text-xs active:scale-95">確認準備就緒</button>`;
-        $("btnSubmitNight").onclick = () => submitNightAction({ type: roleId });
+        $("btnSubmitNight").onclick = () => submitNightAction({ type: roleId }, "");
       }
     }
 
-    async function submitNightAction(action) {
+    async function submitNightAction(action, feedbackHtml = "") {
+      myNightFeedback = feedbackHtml;
       await roomPatch(currentRoom, {
         [`nightActions/${myId}`]: action,
         [`nightSubmittedByActor/${myId}`]: true
@@ -1066,6 +1189,12 @@
         $("wwMayorControls").classList.toggle("hidden", myId !== data.wwMayorId);
         const toks = Array.isArray(data.wwTokens) ? data.wwTokens : [];
         $("wwTokensLog").innerHTML = toks.slice(-12).map(t => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold">${escapeHtml(t)}</span>`).join("");
+        $("daySubtitle").textContent = "討論完就去投票";
+      } else if (data.initialRoles?.[myId] === "insomniac" && data.resolvedPlayers?.[myId]) {
+        const finalR = ROLES[data.resolvedPlayers[myId]] || ROLES.villager;
+        $("daySubtitle").innerHTML = `😴 失眠者醒來：你最終身分係 <b class="text-amber-300">${finalR.emoji} ${finalR.name}</b>`;
+      } else {
+        $("daySubtitle").textContent = "討論完就去投票";
       }
 
       clearInterval(timerInterval);
@@ -1074,7 +1203,19 @@
         const left = Math.max(0, Math.floor((endAt - Date.now()) / 1000));
         const m = String(Math.floor(left / 60)).padStart(2, "0");
         const s = String(left % 60).padStart(2, "0");
-        $("countdownText").textContent = `${m}:${s}`;
+        const cd = $("countdownText");
+        cd.textContent = `${m}:${s}`;
+        if (left <= 10 && left > 0) {
+          cd.classList.add("text-rose-400", "animate-pulse");
+          cd.classList.remove("text-amber-300");
+          if (lastVibrateSec !== left) {
+            lastVibrateSec = left;
+            if (navigator.vibrate) navigator.vibrate(80);
+          }
+        } else {
+          cd.classList.remove("text-rose-400", "animate-pulse");
+          cd.classList.add("text-amber-300");
+        }
       };
       tick();
       timerInterval = setInterval(tick, 500);
@@ -1087,11 +1228,27 @@
       const votes = data.votes || {};
       const votedCount = Object.keys(votes).length;
       const myVote = votes[myId];
+      const isGuessSeer = phase === "WW_GUESS_SEER";
+      const isWWWolf = data.wwRoles?.[myId] === "werewolf";
+      const canVote = !isGuessSeer || isWWWolf;
 
-      $("voteTitle").textContent = phase === "WW_GUESS_SEER" ? "🔮 狼人反殺：估先知" : "🗳️ 暗票投票";
-      $("voteCountBadge").textContent = `${votedCount} / ${ids.length} 已投`;
+      $("voteTitle").textContent = isGuessSeer ? "🔮 狼人反殺：估先知" : "🗳️ 暗票投票";
+      $("voteCountBadge").textContent = `${votedCount} / ${isGuessSeer ? ids.filter(id => data.wwRoles?.[id] === "werewolf").length : ids.length} 已投`;
       $("hostVoteControls").classList.toggle("hidden", !isHost);
 
+      // 已投票徽章（不公開投邊個）
+      $("voteStatusPills").innerHTML = ids.map(id => {
+        const done = Boolean(votes[id]);
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${done ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300" : "bg-white/5 border-white/10 text-zinc-500"}">${done ? "✓ " : ""}${escapeHtml(players[id].name)}</span>`;
+      }).join("");
+
+      if (!canVote) {
+        $("voteHint").textContent = "等待狼人投票指認邊個係先知…";
+        $("voteButtonsGrid").innerHTML = `<div class="col-span-2 p-3 rounded-2xl bg-white/5 border border-white/10 text-center text-xs text-zinc-400">呢個階段只限狼人投票</div>`;
+        return;
+      }
+
+      $("voteHint").textContent = isGuessSeer ? "你係狼人！請指認邊個係先知：" : "揀一位你要投票嘅對象（原子交易防重複投票）。";
       $("voteButtonsGrid").innerHTML = ids.filter(id => id !== myId).map(id => {
         const picked = myVote === id;
         return `<button data-vid="${id}" ${myVote ? "disabled" : ""} class="vote-btn py-3 rounded-2xl border text-xs font-bold active:scale-95 ${picked ? "bg-rose-500/30 border-rose-400 text-rose-200" : "bg-white/5 border-white/15 text-white"} ${myVote && !picked ? "opacity-40" : ""}">${escapeHtml(players[id].name)}</button>`;
@@ -1372,6 +1529,20 @@
         $("homeRoomBadgeWrap").classList.remove("hidden");
         $("homeRoomBadge").textContent = `#${r}`;
         $("btnQuickEnter").textContent = "立即加入房間";
+      } else {
+        const lastRoom = localStorage.getItem("ph_last_room");
+        if (lastRoom && myName) {
+          const existing = await roomRead(lastRoom);
+          if (existing && existing.players?.[myId]) {
+            currentRoom = lastRoom;
+            $("viewHome").classList.add("hidden");
+            $("viewRoom").classList.remove("hidden");
+            subscribeRoom(lastRoom);
+            showToast(`已自動重連房間 #${lastRoom}`);
+          } else {
+            localStorage.removeItem("ph_last_room");
+          }
+        }
       }
     });
   </script>
