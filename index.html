@@ -306,15 +306,26 @@
 
         <!-- Werewords Mayor Feedback -->
         <div id="wwFeedbackArea" class="hidden space-y-2.5 pt-2 border-t border-white/10">
-          <div id="wwMayorControls" class="hidden space-y-2">
-            <p class="text-[11px] text-zinc-400">村長快速反饋標記：</p>
-            <div class="grid grid-cols-5 gap-1.5">
-              <button data-wwtok="是 ✅" class="ww-tok-btn py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold active:scale-95">是</button>
-              <button data-wwtok="否 ❌" class="ww-tok-btn py-2 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold active:scale-95">否</button>
-              <button data-wwtok="可能 🤔" class="ww-tok-btn py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold active:scale-95">可能</button>
-              <button data-wwtok="超接近 🔥" class="ww-tok-btn py-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold active:scale-95">超接近</button>
-              <button data-wwtok="差太遠 🧊" class="ww-tok-btn py-2 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[11px] font-bold active:scale-95">差太遠</button>
+          <div id="wwMayorControls" class="hidden space-y-2.5">
+            <div class="space-y-1.5">
+              <p class="text-[11px] text-zinc-400">1. 先揀發問嘅玩家：</p>
+              <div id="wwTargetPlayerGrid" class="flex flex-wrap gap-1.5"></div>
             </div>
+            <div class="space-y-1.5">
+              <p class="text-[11px] text-zinc-400">2. 再撳反饋標記（會記落該玩家名下）：</p>
+              <div class="grid grid-cols-5 gap-1.5">
+                <button data-wwtok="是 ✅" class="ww-tok-btn py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold active:scale-95">是</button>
+                <button data-wwtok="否 ❌" class="ww-tok-btn py-2 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold active:scale-95">否</button>
+                <button data-wwtok="可能 🤔" class="ww-tok-btn py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold active:scale-95">可能</button>
+                <button data-wwtok="超接近 🔥" class="ww-tok-btn py-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold active:scale-95">超接近</button>
+                <button data-wwtok="差太遠 🧊" class="ww-tok-btn py-2 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[11px] font-bold active:scale-95">差太遠</button>
+              </div>
+            </div>
+            <button id="btnWWWordGuessed" class="w-full py-2.5 rounded-2xl bg-emerald-500 text-white text-xs font-extrabold active:scale-95">有人估中咗真言！→ 進入狼人反殺估先知</button>
+          </div>
+          <div id="wwPerPlayerBoard" class="space-y-1.5"></div>
+          <div id="wwTokensLog" class="flex flex-wrap gap-1.5 pt-1 border-t border-white/10"></div>
+        </div>
             <button id="btnWWWordGuessed" class="w-full py-2.5 rounded-2xl bg-emerald-500 text-white text-xs font-extrabold active:scale-95">有人估中咗真言！→ 進入狼人反殺估先知</button>
           </div>
           <div id="wwTokensLog" class="flex flex-wrap gap-1.5"></div>
@@ -432,6 +443,7 @@
     let lastVibrateSec = -1;
     let leaveConfirmTimer = null;
     let myNightFeedback = "";
+    let wwSelectedPlayerId = null;
 
     // DOM selector helper
     const $ = (id) => document.getElementById(id);
@@ -1186,9 +1198,60 @@
       const wwArea = $("wwFeedbackArea");
       wwArea.classList.toggle("hidden", mode !== "werewords");
       if (mode === "werewords") {
-        $("wwMayorControls").classList.toggle("hidden", myId !== data.wwMayorId);
+        const isMayor = myId === data.wwMayorId;
+        $("wwMayorControls").classList.toggle("hidden", !isMayor);
+        const players = data.players || {};
+        const pIds = Object.keys(players).filter(id => id !== data.wwMayorId);
+        if (isMayor) {
+          if (!wwSelectedPlayerId || !players[wwSelectedPlayerId]) {
+            wwSelectedPlayerId = pIds[0] || null;
+          }
+          $("wwTargetPlayerGrid").innerHTML = pIds.map(id => {
+            const active = id === wwSelectedPlayerId;
+            return `<button data-wwpid="${id}" class="ww-pid-btn px-3 py-1.5 rounded-xl text-xs font-bold border active:scale-95 ${active ? "bg-purple-500/35 border-purple-400 text-purple-100" : "bg-white/5 border-white/15 text-zinc-300"}">${escapeHtml(players[id].name)}</button>`;
+          }).join("");
+          document.querySelectorAll(".ww-pid-btn").forEach(b => {
+            b.onclick = () => {
+              wwSelectedPlayerId = b.dataset.wwpid;
+              renderDayPanel(roomData, isHost, mode);
+            };
+          });
+        }
+
         const toks = Array.isArray(data.wwTokens) ? data.wwTokens : [];
-        $("wwTokensLog").innerHTML = toks.slice(-12).map(t => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold">${escapeHtml(t)}</span>`).join("");
+        // 每位玩家獲得的反饋統計與紀錄
+        const byPlayer = {};
+        pIds.forEach(id => { byPlayer[id] = []; });
+        toks.forEach(entry => {
+          if (entry && typeof entry === "object" && entry.pid && byPlayer[entry.pid]) {
+            byPlayer[entry.pid].push(entry.tok);
+          }
+        });
+        $("wwPerPlayerBoard").innerHTML = pIds.map(id => {
+          const list = byPlayer[id] || [];
+          const yesCnt = list.filter(x => x.includes("是") || x.includes("超接近")).length;
+          const noCnt = list.filter(x => x.includes("否") || x.includes("差太遠")).length;
+          const badges = list.length
+            ? list.slice(-6).map(t => `<span class="px-1.5 py-0.5 rounded-md bg-white/10 text-[10px] font-semibold">${escapeHtml(t)}</span>`).join("")
+            : `<span class="text-[10px] text-zinc-500">暫無紀錄</span>`;
+          return `
+            <div class="px-3 py-2 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-zinc-200 truncate">${escapeHtml(players[id].name)} <span class="text-[10px] font-normal text-zinc-400 ml-1">是/近:${yesCnt} · 否/遠:${noCnt}</span></div>
+                <div class="flex flex-wrap gap-1 mt-1">${badges}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        // 最新紀錄流
+        $("wwTokensLog").innerHTML = toks.slice(-10).map(t => {
+          if (t && typeof t === "object") {
+            const name = players[t.pid]?.name || "玩家";
+            return `<span class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold"><span class="text-purple-300 mr-1">${escapeHtml(name)}</span>${escapeHtml(t.tok)}</span>`;
+          }
+          return `<span class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold">${escapeHtml(t)}</span>`;
+        }).join("");
         $("daySubtitle").textContent = "討論完就去投票";
       } else if (data.initialRoles?.[myId] === "insomniac" && data.resolvedPlayers?.[myId]) {
         const finalR = ROLES[data.resolvedPlayers[myId]] || ROLES.villager;
@@ -1510,8 +1573,13 @@
     document.querySelectorAll(".ww-tok-btn").forEach(btn => {
       btn.onclick = async () => {
         if (!roomData || myId !== roomData.wwMayorId) return;
+        const players = roomData.players || {};
+        if (!wwSelectedPlayerId || !players[wwSelectedPlayerId]) {
+          showToast("請先揀一位發問嘅玩家");
+          return;
+        }
         const toks = Array.isArray(roomData.wwTokens) ? roomData.wwTokens.slice() : [];
-        toks.push(btn.dataset.wwtok);
+        toks.push({ pid: wwSelectedPlayerId, tok: btn.dataset.wwtok, ts: Date.now() });
         await roomWrite(currentRoom, "wwTokens", toks);
       };
     });
