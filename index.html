@@ -208,24 +208,6 @@
             </div>
           </details>
 
-          <!-- Section 2: 預設牌組 -->
-          <details open class="glass rounded-3xl overflow-hidden">
-            <summary class="px-4 py-3.5 flex items-center justify-between cursor-pointer list-none">
-              <div class="flex items-center gap-2">
-                <span class="text-base">🃏</span>
-                <span class="text-sm font-bold text-white">預設牌組</span>
-              </div>
-              <span class="text-xs text-zinc-400">新手 / 經典 / 爆笑 ▾</span>
-            </summary>
-            <div class="px-4 pb-4 space-y-2.5 border-t border-white/10 pt-3">
-              <div class="grid grid-cols-3 gap-2">
-                <button data-preset="newbie" class="preset-btn py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold active:scale-95">🌱 新手</button>
-                <button data-preset="classic" class="preset-btn py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold active:scale-95">🔥 經典</button>
-                <button data-preset="chaos" class="preset-btn py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold active:scale-95">🤣 爆笑</button>
-              </div>
-            </div>
-          </details>
-
           <!-- Custom Roles -->
           <details open class="glass rounded-3xl overflow-hidden">
             <summary class="px-4 py-3.5 flex items-center justify-between cursor-pointer list-none">
@@ -429,12 +411,6 @@
       13: { werewolf: 2, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 3, mason: 2, minion: 1, doppelganger: 1, drunk: 1, insomniac: 1, hunter: 1 }, // 16
       14: { werewolf: 3, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 3, mason: 2, minion: 1, doppelganger: 1, drunk: 1, insomniac: 1, tanner: 1 }, // 17
       15: { werewolf: 3, alphaWolf: 1, seer: 1, robber: 1, troublemaker: 1, villager: 4, mason: 2, minion: 1, doppelganger: 1, drunk: 1, insomniac: 1, hunter: 1 } // 18
-    };
-
-    const PRESET_DECKS = {
-      newbie:  { werewolf: 2, seer: 1, robber: 1, troublemaker: 1, villager: 3 },
-      classic: { werewolf: 2, seer: 1, robber: 1, troublemaker: 1, villager: 1, drunk: 1, insomniac: 1, hunter: 1 },
-      chaos:   { werewolf: 2, alphaWolf: 1, minion: 1, doppelganger: 1, seer: 1, robber: 1, troublemaker: 1, drunk: 1, tanner: 1 }
     };
 
     // Werewords Word Decks
@@ -863,8 +839,14 @@
         btn.onclick = async () => {
           if (!isHost) return;
           const n = Number(btn.dataset.suggest);
-          await roomPatch(currentRoom, { "config/deck": { ...SUGGESTED_DECKS[n] } });
-          showToast(`已套用 ${n} 人建議牌組`);
+          const nextDeck = { ...SUGGESTED_DECKS[n] };
+          // 即時更新本地狀態並重繪 UI（角色數量、總牌數、衝突驗證）
+          if (!roomData.config) roomData.config = {};
+          roomData.config.deck = nextDeck;
+          renderLobby(roomData, isHost, pCount, mode);
+          // 同步寫入 Firebase RTDB
+          await roomPatch(currentRoom, { "config/deck": nextDeck });
+          showToast(`已套用 ${n} 人建議牌組（共 ${n + 3} 張）`);
         };
       });
 
@@ -1371,20 +1353,15 @@
       if (roomData?.meta?.hostId === myId) await roomPatch(currentRoom, { "meta/gameMode": "werewords" });
     };
 
-    document.querySelectorAll(".preset-btn").forEach(btn => {
-      btn.onclick = async () => {
-        if (!roomData || roomData.meta?.hostId !== myId) return;
-        const p = btn.dataset.preset;
-        await roomPatch(currentRoom, { "config/deck": { ...PRESET_DECKS[p] } });
-        showToast(`已套用「${btn.textContent.trim()}」預設牌組`);
-      };
-    });
-
     $("btnAutoBalance").onclick = async () => {
       if (!roomData || roomData.meta?.hostId !== myId) return;
       const n = Object.keys(roomData.players || {}).length;
       const clamped = Math.max(5, Math.min(15, n));
-      await roomPatch(currentRoom, { "config/deck": { ...SUGGESTED_DECKS[clamped] } });
+      const nextDeck = { ...SUGGESTED_DECKS[clamped] };
+      if (!roomData.config) roomData.config = {};
+      roomData.config.deck = nextDeck;
+      renderLobby(roomData, true, n, roomData.meta?.gameMode || "onenight");
+      await roomPatch(currentRoom, { "config/deck": nextDeck });
       showToast(`已按 ${clamped} 人局自動補齊`);
     };
 
